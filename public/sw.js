@@ -2,7 +2,7 @@
 // Baseado no conhecimento do N'tothila TadiDiambuisu Evô TadiDiantedimisi
 // Desenvolvido por Príncipe Muinda Na'Yah com ajuda da OpenAi é do Gemini
 
-const CACHE_NAME = 'relogio-kongo-v6-dikenga';
+const CACHE_NAME = 'relogio-kongo-v10-calendario';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const CORE_ASSETS = [
   './icon.png',
   './icon-192.png',
   './icon-512.png',
+  './apple-touch-icon.png',
   './widget/kongo_widget_info.xml',
   './widget/kongo_widget_layout.xml'
 ];

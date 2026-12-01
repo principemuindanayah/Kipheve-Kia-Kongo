@@ -1,17 +1,54 @@
 @import "tailwindcss";
 
 :root {
-    --bg-color: #080807;
-    --gold-primary: #FFFAC4;
-    --gold-secondary: #F0C63E;
+    /* Variáveis Globais de Adaptação Cósmica */
+    --bg-color: #050505;
+    --text-gold: #D4AF37;
+    --sub-gold: #C5A059;
+    --glow-intensity: 0.35;
+
+    /* Variáveis Derivadas e de Compatibilidade */
+    --gold-primary: var(--text-gold);
+    --gold-secondary: var(--sub-gold);
     --text-mins: #DFBE91;
     --line-color: #54431B;
     --date-color: #FFF1C2;
     --credit-color: #8A784E;
 }
 
+/* Modo Diurno Cósmico: 1ª a 6ª Hora N'TU (Basalto aquecido #0c0a00 e dourado vibrante #FFD700) */
+:root[data-fase-kongo="diurna"],
+body[data-fase-kongo="diurna"] {
+    --bg-color: #0c0a00;
+    --text-gold: #FFD700;
+    --sub-gold: #FFE57F;
+    --glow-intensity: 0.55;
+    --gold-primary: #FFD700;
+    --gold-secondary: #FFE57F;
+    --text-mins: #FFE082;
+    --line-color: #7A6218;
+    --date-color: #FFF8DC;
+}
+
+/* Modo Noturno Cósmico: 7ª a 12ª Hora e 0ª Hora N'TU (Basalto profundo #050505 e ouro místico #D4AF37) */
+:root[data-fase-kongo="noturna"],
+body[data-fase-kongo="noturna"] {
+    --bg-color: #050505;
+    --text-gold: #D4AF37;
+    --sub-gold: #C5A059;
+    --glow-intensity: 0.35;
+    --gold-primary: #D4AF37;
+    --gold-secondary: #C5A059;
+    --text-mins: #DFBE91;
+    --line-color: #4A3B18;
+    --date-color: #FFF1C2;
+}
+
 body.light-mode {
     --bg-color: #FDFBF7;
+    --text-gold: #8C6D1F;
+    --sub-gold: #594311;
+    --glow-intensity: 0.2;
     --gold-primary: #8C6D1F;
     --gold-secondary: #594311;
     --text-mins: #6E5B37;
@@ -35,7 +72,7 @@ body {
     overflow-y: auto;
     overflow-x: hidden;
     text-align: center;
-    transition: background 0.3s ease;
+    transition: background-color 1.5s ease, color 1.5s ease;
     -webkit-user-select: none;
     user-select: none;
 }
@@ -101,6 +138,9 @@ h1 {
     font-weight: bold;
     line-height: 1.2;
     margin-bottom: 5px;
+    color: var(--text-gold);
+    text-shadow: 0 0 calc(22px * var(--glow-intensity)) var(--text-gold);
+    transition: text-shadow 1.5s ease, color 1.5s ease, transform 0.3s ease;
 }
 
 .tempo-detalhe {
@@ -204,6 +244,36 @@ button:active {
 .fade-update {
     animation: fadeSoft 0.6s cubic-bezier(0.25, 1, 0.5, 1) forwards;
     will-change: opacity, transform;
+}
+
+/* Efeito visual elegante de pulso cósmico na transição de hora N'TU */
+@keyframes pulsoSagrado {
+    0% {
+        transform: scale(1);
+        text-shadow: 0 0 12px rgba(212, 175, 55, 0.4);
+        filter: brightness(1);
+    }
+    28% {
+        transform: scale(1.09);
+        text-shadow: 0 0 35px var(--text-gold), 0 0 65px var(--sub-gold);
+        filter: brightness(1.35) drop-shadow(0 0 24px var(--text-gold));
+        color: var(--text-gold);
+    }
+    58% {
+        transform: scale(0.98);
+        text-shadow: 0 0 22px var(--text-gold);
+        filter: brightness(1.15);
+    }
+    100% {
+        transform: scale(1);
+        text-shadow: 0 0 calc(22px * var(--glow-intensity)) var(--text-gold);
+        filter: brightness(1);
+    }
+}
+
+.pulso-sagrado {
+    animation: pulsoSagrado 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+    will-change: transform, text-shadow, filter;
 }
 
 /* ==========================================================================
@@ -417,6 +487,462 @@ button:active {
     background: linear-gradient(90deg, transparent, var(--gold-primary), transparent);
 }
 
+/* ==========================================================================
+   CAIXA DE DIÁLOGO FLUTUANTE 3D (#popupAlerta3D) - ESTILO OURO IMPERIAL & BASALTO
+   ========================================================================== */
+@keyframes surgirPopup {
+    0% {
+        opacity: 0;
+        transform: scale(0.82) translateY(24px);
+        filter: blur(5px);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+        filter: blur(0);
+    }
+}
 
+.popup-alerta-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.85);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10000;
+    padding: 16px;
+    animation: fadeInOverlay 0.25s ease-out;
+}
 
+@keyframes fadeInOverlay {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
 
+#popupAlerta3D {
+    background: linear-gradient(145deg, #12100a, #080704);
+    border: 2px solid #D4AF37;
+    border-radius: 20px;
+    padding: 26px 28px;
+    max-width: 420px;
+    width: 92%;
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.9), 0 0 20px rgba(212, 175, 55, 0.35);
+    text-align: center;
+    position: relative;
+    animation: surgirPopup 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    transform-origin: center center;
+    color: var(--gold-primary);
+    box-sizing: border-box;
+}
+
+.popup-conteudo-texto {
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--date-color);
+    white-space: pre-line;
+    margin: 16px 0 22px;
+    text-align: center;
+    letter-spacing: 0.5px;
+}
+
+.popup-botao-ngueta {
+    background: linear-gradient(135deg, #FFD700 0%, #D4AF37 50%, #AA820A 100%);
+    color: #050505;
+    border: none;
+    border-radius: 12px;
+    padding: 12px 28px;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(212, 175, 55, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    width: 100%;
+    margin-top: 6px;
+    box-sizing: border-box;
+}
+
+.popup-botao-ngueta:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.1);
+    box-shadow: 0 10px 24px rgba(212, 175, 55, 0.5);
+}
+
+.popup-botao-ngueta:active {
+    transform: translateY(1px);
+    filter: brightness(0.95);
+}
+
+/* ==========================================================================
+   GRELHA SIMÉTRICA DE BOTÕES PRINCIPAIS (3 LINHAS x 2 COLUNAS)
+   ========================================================================== */
+.buttons-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+    max-width: 360px;
+    margin: 0 auto;
+    padding: 0 8px;
+    box-sizing: border-box;
+}
+
+.buttons-grid button {
+    background-color: #D4AF37;
+    color: #050505;
+    border: none;
+    border-radius: 6px;
+    padding: 11px 10px;
+    min-height: 44px;
+    font-size: 13px;
+    font-weight: bold;
+    margin: 0;
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    transition: opacity 0.2s ease, transform 0.15s ease, filter 0.15s ease;
+    cursor: pointer;
+}
+
+.buttons-grid button:hover {
+    filter: brightness(1.06);
+}
+
+.buttons-grid button:active {
+    opacity: 0.85;
+    transform: scale(0.98);
+}
+
+body.light-mode .widget-modal-content {
+    background: radial-gradient(circle at top, #FFFDF8 0%, #F4ECE0 100%);
+    box-shadow: 0 20px 50px rgba(45, 34, 10, 0.22);
+}
+
+/* ==========================================================================
+   MODAL DO CALENDÁRIO MENSAL KONGO
+   ========================================================================== */
+.calendar-modal-content {
+    max-width: 490px;
+    padding: 22px 18px;
+}
+
+.calendar-modal-title {
+    font-size: 17px;
+    color: var(--gold-secondary);
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    margin: 0 0 4px;
+}
+
+.calendar-modal-subtitle {
+    font-size: 12px;
+    color: var(--text-mins);
+    margin: 0 0 14px;
+    font-variant-numeric: tabular-nums;
+}
+
+.calendar-tabs-row {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+}
+
+.calendar-nav-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    background: rgba(212, 175, 55, 0.08);
+    border: 1px solid var(--line-color);
+    border-radius: 14px;
+    margin-bottom: 10px;
+}
+
+.calendar-nav-btn {
+    background: rgba(212, 175, 55, 0.16);
+    color: var(--gold-primary);
+    border: 1px solid rgba(212, 175, 55, 0.35);
+    border-radius: 10px;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    padding: 0;
+    margin: 0;
+    font-size: 20px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: none;
+}
+
+.calendar-nav-btn:hover {
+    background: rgba(212, 175, 55, 0.28);
+}
+
+.calendar-nav-center {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+}
+
+.calendar-nav-lua {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--gold-primary);
+    letter-spacing: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.calendar-nav-period {
+    font-size: 11px;
+    color: var(--text-mins);
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+}
+
+.calendar-today-jump-wrap {
+    margin-bottom: 10px;
+}
+
+.calendar-today-btn {
+    background: transparent;
+    border: 1px solid var(--gold-secondary);
+    color: var(--gold-primary);
+    padding: 6px 14px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 700;
+    margin: 0;
+    box-shadow: none;
+}
+
+.calendar-weekdays-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 5px;
+    margin-bottom: 6px;
+}
+
+.calendar-weekday-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 2px;
+    border-bottom: 1px dashed var(--line-color);
+}
+
+.calendar-weekday-kongo {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--gold-primary);
+}
+
+.calendar-weekday-greg {
+    font-size: 10px;
+    color: var(--text-mins);
+}
+
+.calendar-days-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 5px;
+    margin-bottom: 14px;
+}
+
+.calendar-day-empty {
+    min-height: 46px;
+    border-radius: 10px;
+    background: rgba(212, 175, 55, 0.02);
+}
+
+.calendar-day-cell {
+    background: rgba(212, 175, 55, 0.06);
+    border: 1px solid rgba(212, 175, 55, 0.18);
+    border-radius: 10px;
+    padding: 6px 2px;
+    min-height: 46px;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    color: var(--date-color);
+    box-shadow: none;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.calendar-day-cell:hover {
+    background: rgba(212, 175, 55, 0.16);
+    border-color: var(--gold-secondary);
+}
+
+.calendar-day-jornada {
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 1.1;
+}
+
+.calendar-day-greg {
+    font-size: 9px;
+    opacity: 0.78;
+    line-height: 1;
+}
+
+.calendar-day-cell.is-today {
+    border: 2px solid #FFD700;
+    background: rgba(255, 215, 0, 0.16);
+    box-shadow: 0 0 10px rgba(255, 215, 0, 0.25);
+}
+
+.calendar-day-cell.is-selected {
+    background: #D4AF37;
+    color: #050505;
+    border-color: #FFD700;
+}
+
+.calendar-day-cell.is-selected .calendar-day-greg {
+    color: #050505;
+    opacity: 0.9;
+    font-weight: 700;
+}
+
+.calendar-detail-card {
+    background: rgba(212, 175, 55, 0.07);
+    border: 1px solid var(--line-color);
+    border-radius: 14px;
+    padding: 12px 14px;
+    text-align: left;
+}
+
+.calendar-detail-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.calendar-detail-title {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--gold-primary);
+    letter-spacing: 0.8px;
+}
+
+.calendar-detail-today-mark {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--gold-secondary);
+    white-space: nowrap;
+}
+
+.calendar-detail-meta {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--date-color);
+    margin-bottom: 3px;
+}
+
+.calendar-detail-weekday {
+    font-size: 12px;
+    color: var(--gold-secondary);
+    font-weight: 600;
+    margin-bottom: 2px;
+}
+
+.calendar-detail-greg {
+    font-size: 11px;
+    color: var(--text-mins);
+    font-variant-numeric: tabular-nums;
+}
+
+.calendar-annual-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 340px;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+
+.calendar-annual-row {
+    background: rgba(212, 175, 55, 0.06);
+    border: 1px solid rgba(212, 175, 55, 0.2);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin: 0;
+    width: 100%;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--date-color);
+    box-shadow: none;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+}
+
+.calendar-annual-row:hover {
+    background: rgba(212, 175, 55, 0.14);
+    border-color: var(--gold-secondary);
+}
+
+.calendar-annual-row.is-current {
+    border: 1.5px solid #FFD700;
+    background: rgba(255, 215, 0, 0.12);
+}
+
+.calendar-annual-row.is-selected {
+    border-color: var(--gold-primary);
+}
+
+.calendar-annual-left {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.calendar-annual-lua {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--gold-primary);
+}
+
+.calendar-annual-now {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--gold-secondary);
+}
+
+.calendar-annual-period {
+    font-size: 11px;
+    color: var(--text-mins);
+    white-space: nowrap;
+}
+
+.calendar-modal-credits {
+    font-size: 10px;
+    color: var(--credit-color);
+    text-align: center;
+    margin-top: 16px;
+    line-height: 1.5;
+}

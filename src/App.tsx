@@ -1,181 +1,80 @@
 import { useEffect, useState, useRef } from 'react';
 import { trackVisitAndInstallation, subscribeToPrivateStats } from './firebase';
 import { GoldenDustCanvas } from './GoldenDustCanvas';
+import { initAudioOnUserInteraction, play432HzSacredChime } from './audio';
+import { calculateNtu, getOrdinal, obterLuaKongo } from './kongoCalendar';
+import { CalendarModal } from './CalendarModal';
 
-const CFG = {
-  anchorLocal: "2026-04-02T18:00:00",
-  nvula: 6008
-};
+export { obterLuaKongo };
 
-const LUAS = [
-  "Yahandi", "Lubeni", "Ngudi", "Ezala", "Nuanini", "Masesi",
-  "Nsimbanu", "Lemba", "Isekele", "Zibulani", "Yasah", "Bengami"
-];
+// Temas Dinâmicos Diurnos e Noturnos (Adaptação Cósmica):
+// Horas Diurnas (1ª a 6ª hora): tons iluminados (fundo basalto aquecido #0c0a00 e dourado vibrante #FFD700)
+// Horas Noturnas (7ª a 12ª hora e 0ª hora): recolhimento cósmico (fundo basalto profundo #050505 e ouro místico #D4AF37)
+function applyCosmicTheme(hourNumber: number, isDark: boolean) {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  const body = document.body;
 
-function getOrdinal(n: number) {
-  return n + "ª";
-}
-
-const NOMES_NTU: Record<number, string> = {
-  0: "Zinga", 1: "Mosy", 2: "Zole", 3: "Tatu", 4: "Ya", 5: "Tanu",
-  6: "Sambanu", 7: "Sambuady", 8: "Nana", 9: "Vua", 
-  10: "Kumi", 11: "Kumi Mosy", 12: "Kumi Zole"
-};
-
-const DIAS_SEMANA_TRADICIONAL = [
-  "primeiro dia",   // 0 = Domingo
-  "segundo dia",    // 1 = Segunda-feira
-  "terceiro dia",   // 2 = Terça-feira
-  "quarto dia",     // 3 = Quarta-feira
-  "quinto dia",     // 4 = Quinta-feira
-  "sexto dia",      // 5 = Sexta-feira
-  "sétimo dia"      // 6 = Sábado
-];
-
-// Tabela oficial de Luas do Calendário Kongo baseada nos períodos informados
-export function obterLuaKongo(data: Date): string {
-  const mes = data.getMonth() + 1; // 1 a 12
-  const dia = data.getDate();
-
-  // Mapeamento exato das 12 Luas do Calendário Kongo
-  if ((mes === 4 && dia >= 7) || (mes === 5 && dia <= 6)) return "1ª LUA • YAHANDI";
-  if ((mes === 5 && dia >= 7) || (mes === 6 && dia <= 5)) return "2ª LUA • LUBENI";
-  if ((mes === 6 && dia >= 6) || (mes === 7 && dia <= 5)) return "3ª LUA • NGUDI";
-  if ((mes === 7 && dia >= 6) || (mes === 8 && dia <= 4)) return "4ª LUA • EZALA";
-  if ((mes === 8 && dia >= 5) || (mes === 9 && dia <= 3)) return "5ª LUA • NUANINI";
-  if ((mes === 9 && dia >= 4) || (mes === 10 && dia <= 3)) return "6ª LUA • MASESI";
-  if ((mes === 10 && dia >= 4) || (mes === 11 && dia <= 2)) return "7ª LUA • NSIMBANU";
-  if ((mes === 11 && dia >= 3) || (mes === 12 && dia <= 2)) return "8ª LUA • LEMBA";
-  if ((mes === 12 && dia >= 3) || (mes === 1 && dia <= 1)) return "9ª LUA • ISEKELE";
-  if (mes === 1) return "10ª LUA • ZIBULANI";
-  if ((mes === 2) || (mes === 3 && dia <= 2)) return "11ª LUA • YASAH";
-  return "12ª LUA • BENGAMI"; // Março a 6 de Abril
-}
-
-function calculateNtu(date = new Date()) {
-  const anchor = new Date(CFG.anchorLocal);
-  const elapsed = date.getTime() - anchor.getTime();
-  const jornadaIndex = Math.floor(elapsed / 86400000);
-  const jornada = ((jornadaIndex % 30) + 30) % 30 + 1;
-  const luaIndex = Math.floor(jornadaIndex / 30);
-  const lua = LUAS[((luaIndex % 12) + 12) % 12];
-  const nvula = CFG.nvula + Math.floor(jornadaIndex / 360);
-  const luaKongo = obterLuaKongo(date);
-
-  // Ciclo dos dias da semana (Domingo = Primeiro Dia ... Sábado = Sétimo Dia)
-  const diaSemana = DIAS_SEMANA_TRADICIONAL[date.getDay()];
-  const diaSemanaUpper = diaSemana.toUpperCase();
-  const diaSemanaLower = diaSemana.toLowerCase();
-
-  const h = date.getHours();
-  let hourNumber: number;
-  let period: string;
-  if (h >= 18) {
-    hourNumber = h - 18;
-    period = "DA NOITE";
-  } else if (h < 6) {
-    hourNumber = h + 6;
-    period = "DA NOITE";
-  } else {
-    hourNumber = h - 6;
-    period = "DO DIA";
+  if (!isDark) {
+    body.classList.add('light-mode');
+    root.removeAttribute('data-fase-kongo');
+    body.removeAttribute('data-fase-kongo');
+    root.style.setProperty('--bg-color', '#FDFBF7');
+    root.style.setProperty('--text-gold', '#8C6D1F');
+    root.style.setProperty('--sub-gold', '#594311');
+    root.style.setProperty('--glow-intensity', '0.2');
+    root.style.setProperty('--gold-primary', '#8C6D1F');
+    root.style.setProperty('--gold-secondary', '#594311');
+    root.style.setProperty('--text-mins', '#6E5B37');
+    root.style.setProperty('--line-color', '#D6C4A1');
+    root.style.setProperty('--date-color', '#4A3B18');
+    root.style.setProperty('--credit-color', '#8A7952');
+    return;
   }
 
-  const nomeNtu = NOMES_NTU[hourNumber] || "Zinga";
+  body.classList.remove('light-mode');
 
-  return {
-    hourNumber,
-    period,
-    nomeNtu,
-    horaNtu: `${getOrdinal(hourNumber)} HORA ${period}`,
-    jornada,
-    jornadaOrdinal: getOrdinal(jornada),
-    lua: lua.toUpperCase(),
-    luaKongo,
-    nvula,
-    diaSemana,
-    diaSemanaUpper,
-    diaSemanaLower,
-    dataNtu: `NVULA ${nvula} • ${lua.toUpperCase()} • ${getOrdinal(jornada)} JORNADA`
-  };
-}
+  // Regra temporal cósmica tradicional
+  const isDiurna = hourNumber >= 1 && hourNumber <= 6;
 
-function applyColorIntensity(intensity: number, isDark: boolean) {
-  const f = intensity / 100;
-  const root = document.documentElement;
-
-  if (isDark) {
-    let bgR = 5, bgG = 5, bgB = 5;
-    if (intensity <= 100) {
-      const ratio = (intensity - 50) / 50;
-      bgR = Math.max(0, Math.round(5 * ratio));
-      bgG = Math.max(0, Math.round(5 * ratio));
-      bgB = Math.max(0, Math.round(5 * ratio));
-    } else {
-      const ratio = (intensity - 100) / 50;
-      bgR = Math.min(255, Math.round(5 + 17 * ratio));
-      bgG = Math.min(255, Math.round(5 + 14 * ratio));
-      bgB = Math.min(255, Math.round(5 + 7 * ratio));
-    }
-    const bgColor = `rgb(${bgR}, ${bgG}, ${bgB})`;
-
-    const gpR = Math.min(255, Math.round(252 * (0.6 + 0.4 * f)));
-    const gpG = Math.min(255, Math.round(238 * (0.6 + 0.4 * f)));
-    const gpB = Math.min(255, Math.round(186 * (0.6 + 0.4 * f)));
-    const goldPrimary = `rgb(${gpR}, ${gpG}, ${gpB})`;
-
-    const gsR = Math.min(255, Math.round(212 * f));
-    const gsG = Math.min(255, Math.round(175 * f));
-    const gsB = Math.min(255, Math.round(55 * f));
-    const goldSecondary = `rgb(${gsR}, ${gsG}, ${gsB})`;
-
-    const tmR = Math.min(255, Math.round(197 * f));
-    const tmG = Math.min(255, Math.round(168 * f));
-    const tmB = Math.min(255, Math.round(128 * f));
-    const textMins = `rgb(${tmR}, ${tmG}, ${tmB})`;
-
-    const lnR = Math.min(255, Math.round(74 * f));
-    const lnG = Math.min(255, Math.round(59 * f));
-    const lnB = Math.min(255, Math.round(24 * f));
-    const lineColor = `rgb(${lnR}, ${lnG}, ${lnB})`;
-
-    const dtR = Math.min(255, Math.round(230 * f));
-    const dtG = Math.min(255, Math.round(213 * f));
-    const dtB = Math.min(255, Math.round(172 * f));
-    const dateColor = `rgb(${dtR}, ${dtG}, ${dtB})`;
-
-    const crR = Math.min(255, Math.round(122 * f));
-    const crG = Math.min(255, Math.round(106 * f));
-    const crB = Math.min(255, Math.round(69 * f));
-    const creditColor = `rgb(${crR}, ${crG}, ${crB})`;
-
-    root.style.setProperty('--bg-color', bgColor);
-    root.style.setProperty('--gold-primary', goldPrimary);
-    root.style.setProperty('--gold-secondary', goldSecondary);
-    root.style.setProperty('--text-mins', textMins);
-    root.style.setProperty('--line-color', lineColor);
-    root.style.setProperty('--date-color', dateColor);
-    root.style.setProperty('--credit-color', creditColor);
+  if (isDiurna) {
+    root.setAttribute('data-fase-kongo', 'diurna');
+    body.setAttribute('data-fase-kongo', 'diurna');
+    root.style.setProperty('--bg-color', '#0c0a00');
+    root.style.setProperty('--text-gold', '#FFD700');
+    root.style.setProperty('--sub-gold', '#FFE57F');
+    root.style.setProperty('--glow-intensity', '0.55');
+    root.style.setProperty('--gold-primary', '#FFD700');
+    root.style.setProperty('--gold-secondary', '#FFE57F');
+    root.style.setProperty('--text-mins', '#FFE082');
+    root.style.setProperty('--line-color', '#7A6218');
+    root.style.setProperty('--date-color', '#FFF8DC');
+    root.style.setProperty('--credit-color', '#9E8645');
   } else {
-    const ratio = (intensity - 50) / 100;
-    const bg = Math.round(253 - 10 * (1 - ratio));
-    root.style.setProperty('--bg-color', `rgb(${bg}, ${bg - 2}, ${bg - 6})`);
-    root.style.setProperty('--gold-primary', `rgb(${Math.min(255, Math.round(140 * f))}, ${Math.min(255, Math.round(109 * f))}, ${Math.min(255, Math.round(31 * f))})`);
-    root.style.setProperty('--gold-secondary', `rgb(${Math.min(255, Math.round(89 * f))}, ${Math.min(255, Math.round(67 * f))}, ${Math.min(255, Math.round(17 * f))})`);
-    root.style.setProperty('--text-mins', `rgb(${Math.min(255, Math.round(110 * f))}, ${Math.min(255, Math.round(91 * f))}, ${Math.min(255, Math.round(55 * f))})`);
-    root.style.setProperty('--line-color', `rgb(${Math.min(255, Math.round(214 * f))}, ${Math.min(255, Math.round(196 * f))}, ${Math.min(255, Math.round(161 * f))})`);
-    root.style.setProperty('--date-color', `rgb(${Math.min(255, Math.round(74 * f))}, ${Math.min(255, Math.round(59 * f))}, ${Math.min(255, Math.round(24 * f))})`);
-    root.style.setProperty('--credit-color', `rgb(${Math.min(255, Math.round(138 * f))}, ${Math.min(255, Math.round(121 * f))}, ${Math.min(255, Math.round(82 * f))})`);
+    root.setAttribute('data-fase-kongo', 'noturna');
+    body.setAttribute('data-fase-kongo', 'noturna');
+    root.style.setProperty('--bg-color', '#050505');
+    root.style.setProperty('--text-gold', '#D4AF37');
+    root.style.setProperty('--sub-gold', '#C5A059');
+    root.style.setProperty('--glow-intensity', '0.35');
+    root.style.setProperty('--gold-primary', '#D4AF37');
+    root.style.setProperty('--gold-secondary', '#C5A059');
+    root.style.setProperty('--text-mins', '#DFBE91');
+    root.style.setProperty('--line-color', '#4A3B18');
+    root.style.setProperty('--date-color', '#FFF1C2');
+    root.style.setProperty('--credit-color', '#8A784E');
   }
 }
 
 export default function App() {
-  const [showNotificationModal, setShowNotificationModal] = useState(false);
+  const [alertaKongoTexto, setAlertaKongoTexto] = useState<string | null>(null);
   const [ntuData, setNtuData] = useState(() => calculateNtu());
   const [isDarkMode, setIsDarkMode] = useState(true);
-  const FIXED_INTENSITY = 113;
 
-  // Modo StandBy e Bateria
+  // Função Global de Mensagens / Caixa de Diálogo Flutuante 3D (#popupAlerta3D)
+  function mostrarAlertaKongo(mensagem: string) {
+    setAlertaKongoTexto(mensagem);
+  }
   const [isStandbyActive, setIsStandbyActive] = useState(false);
   const [standbyClockType, setStandbyClockType] = useState<'digital' | 'analog'>('digital');
   const [batteryLevel, setBatteryLevel] = useState<number | null>(null);
@@ -193,6 +92,9 @@ export default function App() {
 
   // Modal do Saber (Geometria Sagrada)
   const [showSacredGeometryModal, setShowSacredGeometryModal] = useState(false);
+
+  // Modal do Calendário Mensal Kongo
+  const [showCalendarModal, setShowCalendarModal] = useState(false);
 
   // Painel Privado de Administrador (Triplo clique rápido no título)
   const [showAdminPanel, setShowAdminPanel] = useState(false);
@@ -232,9 +134,15 @@ export default function App() {
     }
   }, [showAdminPanel]);
 
+  // Inicializa o contexto Web Audio com base na primeira interação do utilizador
   useEffect(() => {
-    applyColorIntensity(FIXED_INTENSITY, isDarkMode);
-  }, [isDarkMode]);
+    initAudioOnUserInteraction();
+  }, []);
+
+  // Aplica o tema cósmico dinâmico (horas diurnas 1-6h vs horas noturnas 7-12h e 0h)
+  useEffect(() => {
+    applyCosmicTheme(ntuData.hourNumber, isDarkMode);
+  }, [isDarkMode, ntuData.hourNumber]);
 
   // Sensor de Rotação (Landscape) e Giroscópio (Movimento de Inclinação 3D)
   useEffect(() => {
@@ -310,15 +218,11 @@ export default function App() {
     const currentNtu = calculateNtu();
     setNtuData(currentNtu);
 
-    // Apresenta hora, data NTU e ciclo dos dias da semana na notificação inicial
+    // Apresenta hora, data NTU e ciclo dos dias da semana na caixa de diálogo flutuante 3D
     const timer = setTimeout(() => {
       const msg = `Relógio Kongo • Sabedoria Ancestral\n\nHora NTU: ${currentNtu.horaNtu}\nData NTU: ${currentNtu.dataNtu}\nCiclo Semanal: ${currentNtu.diaSemanaUpper}\n\nBaseado no conhecimento do N'tothila TadiDiambuisu Evô TadiDiantedimisi\nDesenvolvido por Príncipe Muinda Na'Yah com ajuda da OpenAi é do Gemini`;
 
-      try {
-        alert(msg);
-      } catch {
-        setShowNotificationModal(true);
-      }
+      mostrarAlertaKongo(msg);
 
       // Notificação nativa do sistema / Android (Notification API)
       if (typeof window !== 'undefined' && 'Notification' in window) {
@@ -346,6 +250,7 @@ export default function App() {
 
     let lastHour = -1;
     let lastMinute = -1;
+    let lastNtuHour = -1;
 
     function updateClock() {
       const now = new Date();
@@ -354,6 +259,21 @@ export default function App() {
       const currentMinute = now.getMinutes();
       const ntu = calculateNtu(now);
       setNtuData(ntu);
+
+      // Adaptação Cósmica Dinâmica (regras temporais diurnas e noturnas)
+      applyCosmicTheme(ntu.hourNumber, isDarkMode);
+
+      // Detetor de Transição de Hora N'TU (comparando ciclo de 0 a 12 com a hora anterior registada)
+      if (lastNtuHour !== -1 && ntu.hourNumber !== lastNtuHour) {
+        const mainHourEl = document.getElementById("txtHoraNtu") || document.getElementById("hourDisplay");
+        if (mainHourEl) {
+          mainHourEl.classList.remove("pulso-sagrado");
+          void mainHourEl.offsetWidth; // trigger reflow
+          mainHourEl.classList.add("pulso-sagrado");
+        }
+        play432HzSacredChime();
+      }
+      lastNtuHour = ntu.hourNumber;
 
       const hourEl = document.getElementById("txtHoraNtu") || document.getElementById("hourDisplay");
       if (hourEl) {
@@ -405,7 +325,7 @@ export default function App() {
 
       const dateEl = document.getElementById("dateDisplay");
       if (dateEl) {
-        const newDateText = "NVULA " + ntu.nvula + "\n" + ntu.lua + " • " + ntu.jornadaOrdinal + " JORNADA";
+        const newDateText = "NVULA " + ntu.nvula + "\n" + ntu.luaKongo + " • " + ntu.jornadaOrdinal + " JORNADA";
         if (dateEl.innerText !== newDateText) {
           dateEl.innerText = newDateText;
           if (lastHour !== -1) {
@@ -454,14 +374,11 @@ export default function App() {
   function toggleTheme() {
     setIsDarkMode(prev => {
       const next = !prev;
-      if (next) {
-        document.body.classList.remove("light-mode");
-      } else {
-        document.body.classList.add("light-mode");
-      }
+      applyCosmicTheme(ntuData.hourNumber, next);
       return next;
     });
   }
+
 
   function closeApp() {
     const nav = window.navigator as unknown as { app?: { exitApp?: () => void } };
@@ -524,8 +441,13 @@ export default function App() {
           RELÓGIO KONGO
         </h1>
 
-        {/* Relógio N'TU */}
-        <div className="hora-destaque" id="txtHoraNtu">{ntuData.horaNtu}</div>
+        {/* Relógio N'TU com Alerta Visual (Pulso Sagrado) e Som Harmónico 432 Hz Automático */}
+        <div
+          className="hora-destaque"
+          id="txtHoraNtu"
+        >
+          {ntuData.horaNtu}
+        </div>
         <div className="sub-hora" id="txtNomeNtu">{ntuData.nomeNtu}</div>
         <div className="tempo-detalhe" id="txtContadorMinSec">
           {String(nowDate.getMinutes()).padStart(2, '0')} minutos • {String(nowDate.getSeconds()).padStart(2, '0')} segundos
@@ -559,12 +481,34 @@ export default function App() {
           {String(nowDate.getDate()).padStart(2, '0')}/{String(nowDate.getMonth() + 1).padStart(2, '0')}/{nowDate.getFullYear()}
         </div>
 
-        <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' }}>
+        <div className="buttons-grid">
           <button onClick={toggleTheme}>Mudar Tema</button>
           <button onClick={() => setIsStandbyActive(true)}>Modo StandBy ⚡</button>
-          <button onClick={() => setShowSacredGeometryModal(true)}>Saber ✦</button>
+          <button onClick={() => setShowCalendarModal(true)}>Calendário 📅</button>
           <button onClick={() => setShowWidgetModal(true)}>Widgets 📱</button>
+          <button onClick={() => setShowSacredGeometryModal(true)}>Saber ✦</button>
           <button onClick={closeApp}>Fechar App</button>
+        </div>
+
+        {/* Indicador Cósmico (Fase Diurna / Noturna) */}
+        <div
+          style={{
+            marginTop: '10px',
+            fontSize: '11px',
+            color: 'var(--text-mins)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            justifyContent: 'center',
+            flexWrap: 'wrap'
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+            <span>{ntuData.hourNumber >= 1 && ntuData.hourNumber <= 6 ? '☀️' : '🌙'}</span>
+            <span style={{ color: 'var(--gold-secondary)', fontWeight: 600 }}>
+              {ntuData.hourNumber >= 1 && ntuData.hourNumber <= 6 ? 'Fase Diurna • Dourado Vibrante' : 'Fase Noturna • Ouro Místico'}
+            </span>
+          </span>
         </div>
 
         {/* Indicador de Sensor de Rotação */}
@@ -848,7 +792,8 @@ export default function App() {
             {selectedWidgetType === '4x2' && (
               <div className="widget-preview-card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <span style={{ fontSize: '11px', color: 'var(--gold-secondary)', fontWeight: 'bold', letterSpacing: '1px' }}>
+                  <span style={{ fontSize: '11px', color: 'var(--gold-secondary)', fontWeight: 'bold', letterSpacing: '1px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <img src="./icon.png" alt="Ícone" style={{ width: '16px', height: '16px', borderRadius: '4px', verticalAlign: 'middle' }} />
                     RELÓGIO KONGO
                   </span>
                   <span style={{ fontSize: '10px', color: 'var(--text-mins)' }}>
@@ -877,7 +822,7 @@ export default function App() {
             {selectedWidgetType === '2x2' && (
               <div className="widget-preview-card" style={{ maxWidth: '200px', margin: '12px auto', textAlign: 'center' }}>
                 <div style={{ fontSize: '10px', color: 'var(--gold-secondary)', fontWeight: 'bold', marginBottom: '6px' }}>
-                  R. KONGO
+                  R. KONGO • NVULA {ntuData.nvula}
                 </div>
                 <div style={{ fontSize: '24px', fontWeight: 'bold', color: 'var(--gold-primary)' }}>
                   {digitalHh}:{digitalMm}
@@ -885,8 +830,11 @@ export default function App() {
                 <div style={{ fontSize: '11px', color: 'var(--gold-secondary)', fontWeight: 'bold' }}>
                   {ntuData.hourNumber}ª HORA
                 </div>
-                <div style={{ fontSize: '9px', color: 'var(--date-color)', marginTop: '4px' }}>
-                  {ntuData.lua} • {ntuData.jornadaOrdinal}
+                <div style={{ fontSize: '9px', color: 'var(--gold-primary)', fontWeight: 'bold', marginTop: '4px' }}>
+                  {ntuData.luaKongo}
+                </div>
+                <div style={{ fontSize: '9px', color: 'var(--date-color)', marginTop: '2px' }}>
+                  {ntuData.jornadaOrdinal} JORNADA
                 </div>
                 <div style={{ fontSize: '9px', color: 'var(--gold-secondary)', fontWeight: 'bold', marginTop: '2px' }}>
                   {ntuData.diaSemanaUpper}
@@ -956,6 +904,21 @@ export default function App() {
             >
               ✕
             </button>
+
+            <div style={{ textAlign: 'center', marginBottom: '12px' }}>
+              <img
+                src="./icon-192.png"
+                alt="Emblema Sagrado Kongo"
+                style={{
+                  width: '64px',
+                  height: '64px',
+                  borderRadius: '16px',
+                  border: '1.5px solid var(--gold-secondary)',
+                  boxShadow: '0 4px 16px rgba(212, 175, 55, 0.35)',
+                  display: 'inline-block'
+                }}
+              />
+            </div>
 
             <h2 style={{ fontSize: '16px', color: 'var(--gold-secondary)', fontWeight: 'bold', marginBottom: '4px', letterSpacing: '1px' }}>
               GEOMETRIA SAGRADA • SABER
@@ -1036,53 +999,52 @@ export default function App() {
         </div>
       )}
 
-      {showNotificationModal && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(0,0,0,0.85)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1000,
-            padding: '16px'
-          }}
-        >
+      {/* ====================================================================
+          MODAL DO CALENDÁRIO MENSAL KONGO
+          ==================================================================== */}
+      <CalendarModal
+        isOpen={showCalendarModal}
+        onClose={() => setShowCalendarModal(false)}
+        currentNvula={ntuData.nvula}
+        currentLuaIndex0={ntuData.luaIndex0}
+        currentJornada={ntuData.jornada}
+        nowDate={nowDate}
+      />
+
+      {/* ====================================================================
+          CAIXA DE DIÁLOGO FLUTUANTE 3D CUSTOMIZADA (#popupAlerta3D)
+          Eliminação total de alert() nativo - Estilo 3D, Dourado & Ngueta!
+          ==================================================================== */}
+      {alertaKongoTexto && (
+        <div className="popup-alerta-overlay" onClick={() => setAlertaKongoTexto(null)}>
           <div
-            style={{
-              backgroundColor: 'var(--bg-color)',
-              border: '1px solid var(--gold-secondary)',
-              borderRadius: '8px',
-              padding: '24px',
-              maxWidth: '360px',
-              width: '100%',
-              textAlign: 'center',
-              boxShadow: '0 8px 16px rgba(0,0,0,0.5)'
-            }}
+            id="popupAlerta3D"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
           >
-            <h2 style={{ fontSize: '16px', color: 'var(--gold-secondary)', marginBottom: '12px', fontWeight: 'bold' }}>
-              Relógio Kongo • Sabedoria Ancestral
-            </h2>
-            <div style={{ fontSize: '15px', color: 'var(--gold-primary)', fontWeight: 'bold', margin: '8px 0' }}>
-              Hora NTU: {ntuData.horaNtu}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginBottom: '8px' }}>
+              <span style={{ fontSize: '18px', color: '#FFD700' }}>✦</span>
+              <h3 style={{ margin: 0, fontSize: '16px', color: '#FFD700', letterSpacing: '1.5px', textTransform: 'uppercase', fontWeight: 800 }}>
+                Relógio Kongo
+              </h3>
+              <span style={{ fontSize: '18px', color: '#FFD700' }}>✦</span>
             </div>
-            <div style={{ fontSize: '14px', color: 'var(--date-color)', marginBottom: '4px' }}>
-              Data NTU: {ntuData.dataNtu}
+
+            <div className="popup-conteudo-texto" id="popupAlertaTexto">
+              {alertaKongoTexto}
             </div>
-            <div style={{ fontSize: '13px', color: 'var(--gold-secondary)', fontWeight: 'bold', marginBottom: '16px' }}>
-              Ciclo Semanal: {ntuData.diaSemanaUpper}
-            </div>
-            <div style={{ fontSize: '10px', color: 'var(--credit-color)', marginBottom: '20px', lineHeight: 1.5 }}>
+
+            <div style={{ fontSize: '10px', color: 'var(--credit-color)', margin: '14px 0 18px', lineHeight: 1.45, borderTop: '1px solid rgba(212, 175, 55, 0.25)', paddingTop: '10px' }}>
               <div>Baseado no conhecimento do N'tothila TadiDiambuisu Evô TadiDiantedimisi</div>
-              <div style={{ marginTop: '3px' }}>
+              <div style={{ marginTop: '3px', opacity: 0.9 }}>
                 Desenvolvido por Príncipe Muinda Na'Yah com ajuda da OpenAi é do Gemini
               </div>
             </div>
-            <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
-              <button onClick={() => setShowNotificationModal(false)}>Fechar Notificação</button>
-              <button onClick={closeApp}>Fechar App</button>
-            </div>
+
+            <button className="popup-botao-ngueta" onClick={() => setAlertaKongoTexto(null)}>
+              Ngueta! ✦
+            </button>
           </div>
         </div>
       )}
