@@ -2,9 +2,13 @@
 <html lang="pt">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Relógio Kongo</title>
+    <meta name="description" content="Relógio Kongo cósmico 100% offline baseado no conhecimento do N'tothila TadiDiambuisu Evô TadiDiantedimisi.">
+    <meta property="og:title" content="Relógio Kongo">
+    <meta property="og:description" content="Relógio Kongo cósmico 100% offline baseado no conhecimento do N'tothila TadiDiambuisu Evô TadiDiantedimisi.">
     <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
     <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
     <link rel="icon" type="image/png" href="icon.png">
@@ -14,13 +18,45 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Relógio Kongo">
 
-    <!-- Importação do Firebase SDK versão Compat (Mais estável para WebApps diretos) -->
-    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <!-- Importação assíncrona/não-bloqueante do Firebase SDK (nunca impede arranque offline) -->
+    <script defer src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
 
     <script>
-        // Configuração oficial do seu Firebase
+        // Utilitários seguros de armazenamento local (protegidos contra modo privado iOS / restrições)
+        function safeLocalGet(key) {
+            try {
+                return typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+            } catch (e) {
+                return null;
+            }
+        }
+        function safeLocalSet(key, val) {
+            try {
+                if (typeof localStorage !== 'undefined') localStorage.setItem(key, val);
+            } catch (e) {}
+        }
+        function safeLocalRemove(key) {
+            try {
+                if (typeof localStorage !== 'undefined') localStorage.removeItem(key);
+            } catch (e) {}
+        }
+        function safeSessionGet(key) {
+            try {
+                return typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(key) : null;
+            } catch (e) {
+                return null;
+            }
+        }
+        function safeSessionSet(key, val) {
+            try {
+                if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(key, val);
+            } catch (e) {}
+        }
+
+        // Configuração oficial do Firebase (com inicialização defensiva 100% tolerante ao modo offline)
         const firebaseConfig = {
             apiKey: "AIzaSyCy8u-i9ZzOnL_ZTO853zaONbKxRLdd0C4",
             authDomain: "muindanayah-relogio-kongo.firebaseapp.com",
@@ -32,17 +68,28 @@
             measurementId: "G-9JXHQ1YD7S"
         };
 
-        // Inicializa o Firebase com segurança
         let db = null;
-        try {
-            if (typeof firebase !== 'undefined') {
-                if (!firebase.apps.length) {
-                    firebase.initializeApp(firebaseConfig);
+        let activeStatsUnsubscribers = [];
+        let statsFallbackTimer = null;
+
+        function initFirebaseSafe() {
+            if (db) return db;
+            try {
+                if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                    return null;
                 }
-                db = firebase.database();
+                if (typeof firebase !== 'undefined' && typeof firebase.initializeApp === 'function') {
+                    if (!firebase.apps || !firebase.apps.length) {
+                        firebase.initializeApp(firebaseConfig);
+                    }
+                    if (typeof firebase.database === 'function') {
+                        db = firebase.database();
+                    }
+                }
+            } catch (e) {
+                db = null;
             }
-        } catch(e) {
-            console.log("Modo offline ativo:", e);
+            return db;
         }
 
         // Controlo de Segurança: Triplo clique rápido no título para abrir o painel privado
@@ -50,83 +97,156 @@
         let tempoUltimoClique = 0;
 
         function tentarAbrirPainelAdmin(e) {
-            if (e && e.stopPropagation) e.stopPropagation();
-            let agoraTempo = new Date().getTime();
-            if (agoraTempo - tempoUltimoClique > 1500) {
-                contadorCliquesAdmin = 1;
-            } else {
-                contadorCliquesAdmin++;
-            }
-            tempoUltimoClique = agoraTempo;
+            try {
+                if (e && e.stopPropagation) e.stopPropagation();
+                const agoraTempo = Date.now();
+                if (agoraTempo - tempoUltimoClique > 1500) {
+                    contadorCliquesAdmin = 1;
+                } else {
+                    contadorCliquesAdmin++;
+                }
+                tempoUltimoClique = agoraTempo;
 
-            if (contadorCliquesAdmin === 3) {
-                const modal = document.getElementById("painelAdminModal");
-                if (modal) modal.style.display = "flex";
-                const painel = document.getElementById("painelAdmin");
-                if (painel) painel.style.display = "block";
-                carregarEstatisticasPrivadas();
+                if (contadorCliquesAdmin === 3) {
+                    const modal = document.getElementById("painelAdminModal");
+                    if (modal) modal.style.display = "flex";
+                    const painel = document.getElementById("painelAdmin");
+                    if (painel) painel.style.display = "block";
+                    carregarEstatisticasPrivadas();
+                    contadorCliquesAdmin = 0;
+                }
+            } catch (err) {
                 contadorCliquesAdmin = 0;
             }
         }
 
+        function limparListenersEstatisticas() {
+            try {
+                if (statsFallbackTimer) {
+                    clearTimeout(statsFallbackTimer);
+                    statsFallbackTimer = null;
+                }
+                for (let i = 0; i < activeStatsUnsubscribers.length; i++) {
+                    try { activeStatsUnsubscribers[i](); } catch (err) {}
+                }
+                activeStatsUnsubscribers = [];
+            } catch (e) {}
+        }
+
         window.fecharPainelAdmin = function() {
-            const modal = document.getElementById("painelAdminModal");
-            if (modal) modal.style.display = "none";
-            const painel = document.getElementById("painelAdmin");
-            if (painel) painel.style.display = "none";
+            try {
+                limparListenersEstatisticas();
+                const modal = document.getElementById("painelAdminModal");
+                if (modal) modal.style.display = "none";
+                const painel = document.getElementById("painelAdmin");
+                if (painel) painel.style.display = "none";
+            } catch (e) {}
         };
 
         function carregarEstatisticasPrivadas() {
             const elVisitas = document.getElementById("contadorVisitas");
             const elInstalacoes = document.getElementById("contadorInstalacoes");
-            if (!db) {
-                if (elVisitas && elVisitas.innerText === "A carregar...") elVisitas.innerText = "0";
-                if (elInstalacoes && elInstalacoes.innerText === "A carregar...") elInstalacoes.innerText = "0";
+            const cachedV = safeLocalGet('kongo_cache_visitas');
+            const cachedI = safeLocalGet('kongo_cache_instalacoes');
+            const fallbackV = cachedV !== null ? cachedV : "Modo Offline";
+            const fallbackI = cachedI !== null ? cachedI : "Modo Offline";
+
+            limparListenersEstatisticas();
+
+            const database = initFirebaseSafe();
+            if (!database || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+                if (elVisitas) elVisitas.innerText = fallbackV;
+                if (elInstalacoes) elInstalacoes.innerText = fallbackI;
                 return;
             }
+
+            if (elVisitas) elVisitas.innerText = "A carregar...";
+            if (elInstalacoes) elInstalacoes.innerText = "A carregar...";
+
+            let received = false;
+            statsFallbackTimer = setTimeout(() => {
+                if (!received) {
+                    if (elVisitas) elVisitas.innerText = fallbackV;
+                    if (elInstalacoes) elInstalacoes.innerText = fallbackI;
+                }
+            }, 2200);
+
             try {
-                db.ref('estatisticas/visitasTotais').on('value', (snapshot) => {
-                    if (elVisitas) elVisitas.innerText = snapshot.val() || 0;
-                });
-                db.ref('estatisticas/instalacoesPWA').on('value', (snapshot) => {
-                    if (elInstalacoes) elInstalacoes.innerText = snapshot.val() || 0;
-                });
-            } catch(e) {
-                console.log("Modo offline ativo");
+                const refV = database.ref('estatisticas/visitasTotais');
+                const onV = refV.on(
+                    'value',
+                    (snapshot) => {
+                        try {
+                            received = true;
+                            if (statsFallbackTimer) { clearTimeout(statsFallbackTimer); statsFallbackTimer = null; }
+                            const val = (snapshot && snapshot.val()) || 0;
+                            safeLocalSet('kongo_cache_visitas', String(val));
+                            if (elVisitas) elVisitas.innerText = val;
+                        } catch (e) {}
+                    },
+                    () => {
+                        if (!received && elVisitas) elVisitas.innerText = fallbackV;
+                    }
+                );
+                activeStatsUnsubscribers.push(() => refV.off('value', onV));
+
+                const refI = database.ref('estatisticas/instalacoesPWA');
+                const onI = refI.on(
+                    'value',
+                    (snapshot) => {
+                        try {
+                            received = true;
+                            if (statsFallbackTimer) { clearTimeout(statsFallbackTimer); statsFallbackTimer = null; }
+                            const val = (snapshot && snapshot.val()) || 0;
+                            safeLocalSet('kongo_cache_instalacoes', String(val));
+                            if (elInstalacoes) elInstalacoes.innerText = val;
+                        } catch (e) {}
+                    },
+                    () => {
+                        if (!received && elInstalacoes) elInstalacoes.innerText = fallbackI;
+                    }
+                );
+                activeStatsUnsubscribers.push(() => refI.off('value', onI));
+            } catch (e) {
+                if (statsFallbackTimer) { clearTimeout(statsFallbackTimer); statsFallbackTimer = null; }
+                if (elVisitas) elVisitas.innerText = fallbackV;
+                if (elInstalacoes) elInstalacoes.innerText = fallbackI;
             }
         }
 
-        // Listener dedicado para triplo clique em #tituloKongo
-        window.addEventListener('DOMContentLoaded', () => {
-            const elTitulo = document.getElementById("tituloKongo");
-            if (elTitulo) {
-                elTitulo.addEventListener("click", function(e) {
-                    e.stopPropagation();
-                    tentarAbrirPainelAdmin(e);
-                });
-            }
-        });
+        // O triplo clique exclusivo em #tituloKongo é tratado diretamente pelo atributo onclick="tentarAbrirPainelAdmin(event)" no título.
 
-        // Registo automático e silencioso de visitas ao carregar a página
-        window.addEventListener('load', function() {
-            try {
-                if (db) {
-                    let refVisitas = db.ref('estatisticas/visitasTotais');
-                    refVisitas.transaction(function(current) {
-                        return (current || 0) + 1;
-                    });
+        // Registo automático e silencioso de visitas ao carregar a página (apenas se online)
+        try {
+            window.addEventListener('load', function() {
+                try {
+                    const database = initFirebaseSafe();
+                    if (!database || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
 
-                    if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
-                        let refInstalacoes = db.ref('estatisticas/instalacoesPWA');
-                        refInstalacoes.transaction(function(current) {
+                    if (!safeSessionGet('kongo_session_visited')) {
+                        safeSessionSet('kongo_session_visited', 'true');
+                        const refVisitas = database.ref('estatisticas/visitasTotais');
+                        const txV = refVisitas.transaction(function(current) {
                             return (current || 0) + 1;
                         });
+                        if (txV && typeof txV.catch === 'function') txV.catch(function() {});
                     }
-                }
-            } catch(e) {
-                console.log("Modo offline ativo");
-            }
-        });
+
+                    const isStandalone =
+                        (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches) ||
+                        window.navigator.standalone === true;
+
+                    if (isStandalone && !safeLocalGet('kongo_pwa_installed_recorded')) {
+                        safeLocalSet('kongo_pwa_installed_recorded', 'true');
+                        const refInstalacoes = database.ref('estatisticas/instalacoesPWA');
+                        const txI = refInstalacoes.transaction(function(current) {
+                            return (current || 0) + 1;
+                        });
+                        if (txI && typeof txI.catch === 'function') txI.catch(function() {});
+                    }
+                } catch (e) {}
+            });
+        } catch (e) {}
     </script>
     <style>
         :root {
@@ -174,21 +294,21 @@
         }
 
         body.light-mode {
-            --bg-color: #FDFBF7;
-            --text-gold: #8C6D1F;
-            --sub-gold: #594311;
-            --glow-intensity: 0.2;
-            --gold-primary: #8C6D1F;
-            --gold-secondary: #594311;
-            --text-mins: #6E5B37;
-            --line-color: #D6C4A1;
-            --date-color: #4A3B18;
-            --credit-color: #8A7952;
+            --bg-color: #F6F1E3;
+            --text-gold: #8A6508;
+            --sub-gold: #6E4F05;
+            --glow-intensity: 0.08;
+            --gold-primary: #8A6508;
+            --gold-secondary: #6E4F05;
+            --text-mins: #4A3E22;
+            --line-color: #C9B98E;
+            --date-color: #1A1508;
+            --credit-color: #5E5132;
         }
 
         body {
             background-color: var(--bg-color);
-            color: var(--gold-primary);
+            color: var(--text-gold);
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             display: flex;
             flex-direction: column;
@@ -207,11 +327,14 @@
             user-select: none;
         }
 
-        h1 {
+        h1, .titulo-topo {
             font-size: 18px;
-            color: var(--gold-secondary);
-            margin-bottom: 8px;
+            font-weight: 700;
+            color: var(--text-gold);
+            margin-top: 0;
+            margin-bottom: 14px;
             letter-spacing: 2px;
+            transition: color 1.5s ease;
         }
 
         #hourDisplay, .hora-destaque {
@@ -222,66 +345,133 @@
             color: var(--text-gold);
             text-shadow: 0 0 calc(22px * var(--glow-intensity)) var(--text-gold);
             transition: text-shadow 1.5s ease, color 1.5s ease, transform 0.3s ease;
+            pointer-events: none;
+        }
+
+        body.light-mode #hourDisplay,
+        body.light-mode .hora-destaque {
+            text-shadow: none;
         }
 
         .sub-hora {
-            font-size: 18px;
-            color: #C5A059;
-            margin-bottom: 20px;
+            font-size: 19px;
+            font-weight: 600;
+            letter-spacing: 1.5px;
+            color: var(--text-gold);
+            margin-top: 2px;
+            margin-bottom: 10px;
+            text-transform: capitalize;
+            text-shadow: 0 0 calc(14px * var(--glow-intensity)) var(--text-gold);
+            transition: color 1.5s ease, text-shadow 1.5s ease;
+            pointer-events: none;
+        }
+
+        body.light-mode .sub-hora {
+            text-shadow: none;
         }
 
         .tempo-detalhe {
             font-size: 14px;
-            color: #AAAAAA;
-            margin-bottom: 28px;
+            color: var(--text-gold);
+            margin-bottom: 4px;
+            transition: color 1.5s ease;
+            pointer-events: none;
         }
 
         .linha-divisorias {
             border: 0;
-            border-top: 1px dashed #444444;
+            border-top: 1px dashed var(--line-color);
             width: 70%;
-            margin: 20px auto;
+            margin: 18px auto;
+            pointer-events: none;
         }
 
         .info-astro {
             font-size: 13px;
             letter-spacing: 1px;
-            color: #CCCCCC;
+            color: var(--text-gold);
+            font-weight: 600;
             margin-bottom: 6px;
+            transition: color 1.5s ease;
+            pointer-events: none;
         }
 
         .jornada-texto {
-            font-size: 14px;
+            font-size: 15px;
             font-weight: bold;
-            letter-spacing: 1px;
-            margin-bottom: 10px;
-            color: var(--gold-primary);
+            letter-spacing: 1.2px;
+            margin-bottom: 6px;
+            color: var(--text-gold);
+            text-shadow: 0 0 calc(12px * var(--glow-intensity)) var(--text-gold);
+            transition: color 1.5s ease, text-shadow 1.5s ease;
+            pointer-events: none;
+        }
+
+        body.light-mode .jornada-texto {
+            text-shadow: none;
+        }
+
+        .jornada-numero {
+            font-size: 15px;
+            color: var(--text-gold);
+            font-weight: 600;
+            letter-spacing: 1.5px;
+            margin: 4px 0 6px;
+            text-transform: uppercase;
+            transition: color 1.5s ease;
+            pointer-events: none;
         }
 
         .dia-semana {
             font-size: 16px;
-            color: #E06C75;
+            color: var(--text-gold);
             font-weight: bold;
+            letter-spacing: 1.5px;
             text-transform: lowercase;
-            margin-bottom: 20px;
+            margin-bottom: 4px;
+            text-shadow: 0 0 calc(12px * var(--glow-intensity)) var(--text-gold);
+            transition: color 1.5s ease, text-shadow 1.5s ease;
+            pointer-events: none;
+        }
+
+        body.light-mode .dia-semana {
+            color: var(--text-gold);
+            text-shadow: none;
+        }
+
+        .gregorian-label {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: var(--text-gold);
+            margin-bottom: 4px;
+            transition: color 1.5s ease;
+            pointer-events: none;
         }
 
         #txtRelogioGregoriano, #gregorianDisplay {
             font-size: 12px;
-            color: #888888;
-            margin-bottom: 25px;
+            color: var(--text-gold);
+            margin-bottom: 20px;
             white-space: pre-line;
+            transition: color 1.5s ease;
+            pointer-events: none;
         }
 
         .rodape-credito {
-            margin-top: 36px;
+            margin-top: 26px;
             font-size: 10px;
-            color: #777777;
-            line-height: 1.4;
+            color: var(--text-gold);
+            line-height: 1.45;
             text-align: center;
+            transition: color 1.5s ease;
+            pointer-events: none;
         }
 
         .buttons-container {
+            position: relative;
+            z-index: 20;
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 10px;
@@ -293,6 +483,8 @@
         }
 
         .buttons-container button {
+            position: relative;
+            z-index: 20;
             background-color: #D4AF37;
             color: #050505;
             border: none;
@@ -311,6 +503,8 @@
             box-shadow: 0 4px 6px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.25);
             transition: opacity 0.2s ease, transform 0.15s ease, filter 0.15s ease;
             cursor: pointer;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
         }
 
         .buttons-container button:hover {
@@ -323,6 +517,8 @@
         }
 
         button {
+            position: relative;
+            z-index: 20;
             background-color: var(--gold-secondary);
             color: #050505;
             border: none;
@@ -334,6 +530,8 @@
             margin: 6px;
             box-shadow: 0 4px 6px rgba(0,0,0,0.3);
             transition: opacity 0.2s;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
         }
 
         button:active {
@@ -348,6 +546,7 @@
             width: 100%;
             line-height: 1.5;
             text-align: center;
+            pointer-events: none;
         }
 
         @keyframes surgirPopup {
@@ -409,6 +608,8 @@
         }
 
         .popup-botao-ngueta {
+            position: relative;
+            z-index: 20;
             background: linear-gradient(135deg, #FFD700 0%, #D4AF37 50%, #AA820A 100%);
             color: #050505;
             border: none;
@@ -424,6 +625,8 @@
             width: 100%;
             margin-top: 6px;
             box-sizing: border-box;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
         }
 
         .popup-botao-ngueta:hover {
@@ -493,6 +696,15 @@
         }
 
         .standby-container {
+            --bg-color: #000000;
+            --text-gold: #D4AF37;
+            --sub-gold: #C5A059;
+            --gold-primary: #D4AF37;
+            --gold-secondary: #C5A059;
+            --text-mins: #DFBE91;
+            --line-color: #4A3B18;
+            --date-color: #FFF1C2;
+            --credit-color: #8A784E;
             position: fixed;
             inset: 0;
             background-color: #000000;
@@ -571,6 +783,7 @@
             letter-spacing: 1px;
             color: var(--gold-primary);
             margin-bottom: 16px;
+            pointer-events: none;
         }
 
         .standby-bolt {
@@ -578,15 +791,20 @@
             color: var(--gold-secondary);
             font-size: 16px;
             animation: chargingBoltPulse 1.8s infinite ease-in-out;
+            pointer-events: none;
         }
 
         .standby-switch-bar {
+            position: relative;
+            z-index: 20;
             display: flex;
             gap: 8px;
             margin-top: 16px;
         }
 
         .standby-tab-btn {
+            position: relative;
+            z-index: 20;
             background: transparent;
             border: 1px solid var(--line-color);
             color: var(--text-mins);
@@ -597,6 +815,8 @@
             box-shadow: none;
             margin: 0;
             transition: all 0.2s ease;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
         }
 
         .standby-tab-btn.active {
@@ -610,6 +830,7 @@
             position: absolute;
             top: 14px;
             right: 14px;
+            z-index: 30;
             background: rgba(255, 255, 255, 0.05);
             border: 1px solid rgba(212, 175, 55, 0.3);
             color: var(--text-mins);
@@ -624,6 +845,8 @@
             margin: 0;
             box-shadow: none;
             font-size: 16px;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
         }
 
         .widget-modal-overlay {
@@ -662,9 +885,67 @@
             position: relative;
         }
 
+        body.light-mode .widget-modal-overlay,
+        body.light-mode .popup-alerta-overlay {
+            background: rgba(26, 21, 8, 0.45);
+        }
+
         body.light-mode .widget-modal-content {
-            background: radial-gradient(circle at top, #FFFDF8 0%, #F4ECE0 100%);
-            box-shadow: 0 20px 50px rgba(45, 34, 10, 0.22);
+            background: radial-gradient(circle at top, #FAF7F0 0%, #EFE6D2 100%);
+            border-color: #8A6508;
+            box-shadow: 0 20px 50px rgba(26, 21, 8, 0.22);
+        }
+
+        body.light-mode .widget-preview-card {
+            background: #FAF7F0;
+            border: 1.5px solid #C9B98E;
+            box-shadow: 0 8px 20px rgba(26, 21, 8, 0.1);
+        }
+
+        body.light-mode #popupAlerta3D {
+            background: linear-gradient(145deg, #FAF7F0, #EFE6D2);
+            border-color: #8A6508;
+            box-shadow: 0 15px 35px rgba(26, 21, 8, 0.28), 0 0 18px rgba(138, 101, 8, 0.2);
+            color: #1A1508;
+        }
+
+        body.light-mode .standby-close-btn {
+            background: rgba(138, 101, 8, 0.1);
+            border-color: rgba(138, 101, 8, 0.35);
+            color: #1A1508;
+        }
+
+        body.light-mode .standby-tab-btn.active {
+            background: #D4AF37;
+            color: #050505;
+            border-color: #8A6508;
+        }
+
+        body.light-mode .calendar-day-cell {
+            background: rgba(138, 101, 8, 0.06);
+            border-color: rgba(138, 101, 8, 0.25);
+        }
+
+        body.light-mode .calendar-day-cell.is-today {
+            border-color: #8A6508;
+            background: rgba(212, 175, 55, 0.26);
+            box-shadow: 0 0 8px rgba(138, 101, 8, 0.25);
+        }
+
+        body.light-mode .calendar-day-cell.is-selected {
+            background: #D4AF37;
+            color: #050505;
+            border-color: #8A6508;
+        }
+
+        body.light-mode .calendar-annual-row {
+            background: rgba(138, 101, 8, 0.06);
+            border-color: rgba(138, 101, 8, 0.24);
+        }
+
+        body.light-mode .calendar-annual-row.is-current {
+            border-color: #8A6508;
+            background: rgba(212, 175, 55, 0.22);
         }
 
         .calendar-modal-content {
@@ -688,6 +969,8 @@
         }
 
         .calendar-tabs-row {
+            position: relative;
+            z-index: 20;
             display: flex;
             gap: 8px;
             justify-content: center;
@@ -696,6 +979,8 @@
         }
 
         .calendar-nav-bar {
+            position: relative;
+            z-index: 20;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -708,6 +993,8 @@
         }
 
         .calendar-nav-btn {
+            position: relative;
+            z-index: 20;
             background: rgba(212, 175, 55, 0.16);
             color: var(--gold-primary);
             border: 1px solid rgba(212, 175, 55, 0.35);
@@ -723,12 +1010,15 @@
             align-items: center;
             justify-content: center;
             box-shadow: none;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
         }
 
         .calendar-nav-center {
             flex: 1;
             min-width: 0;
             text-align: center;
+            pointer-events: none;
         }
 
         .calendar-nav-lua {
@@ -749,6 +1039,8 @@
         }
 
         .calendar-today-btn {
+            position: relative;
+            z-index: 20;
             background: transparent;
             border: 1px solid var(--gold-secondary);
             color: var(--gold-primary);
@@ -758,6 +1050,8 @@
             font-weight: 700;
             margin: 0 0 10px;
             box-shadow: none;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
         }
 
         .calendar-weekdays-grid {
@@ -765,6 +1059,7 @@
             grid-template-columns: repeat(7, minmax(0, 1fr));
             gap: 5px;
             margin-bottom: 6px;
+            pointer-events: none;
         }
 
         .calendar-weekday-head {
@@ -788,6 +1083,8 @@
         }
 
         .calendar-days-grid {
+            position: relative;
+            z-index: 20;
             display: grid;
             grid-template-columns: repeat(7, minmax(0, 1fr));
             gap: 5px;
@@ -798,9 +1095,12 @@
             min-height: 46px;
             border-radius: 10px;
             background: rgba(212, 175, 55, 0.02);
+            pointer-events: none;
         }
 
         .calendar-day-cell {
+            position: relative;
+            z-index: 20;
             background: rgba(212, 175, 55, 0.06);
             border: 1px solid rgba(212, 175, 55, 0.18);
             border-radius: 10px;
@@ -816,6 +1116,8 @@
             box-shadow: none;
             cursor: pointer;
             font-variant-numeric: tabular-nums;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
         }
 
         .calendar-day-jornada {
@@ -857,6 +1159,8 @@
         }
 
         .calendar-annual-list {
+            position: relative;
+            z-index: 20;
             display: flex;
             flex-direction: column;
             gap: 6px;
@@ -866,6 +1170,8 @@
         }
 
         .calendar-annual-row {
+            position: relative;
+            z-index: 20;
             background: rgba(212, 175, 55, 0.06);
             border: 1px solid rgba(212, 175, 55, 0.2);
             border-radius: 10px;
@@ -881,6 +1187,8 @@
             box-shadow: none;
             text-align: left;
             font-variant-numeric: tabular-nums;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
         }
 
         .calendar-annual-row.is-current {
@@ -895,41 +1203,43 @@
     <canvas id="canvasPoeiraOuro" style="position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 0; opacity: 0.92;"></canvas>
 
     <!-- Título protegido por triplo toque -->
-    <div class="titulo-topo" id="tituloKongo" onclick="tentarAbrirPainelAdmin(event)" style="cursor: pointer; user-select: none;" title="Toque 3 vezes rápido para abrir o Painel Privado">RELÓGIO KONGO</div>
+    <div class="titulo-topo" id="tituloKongo" onclick="tentarAbrirPainelAdmin(event)" style="cursor: pointer; user-select: none; position: relative; z-index: 25; touch-action: manipulation; -webkit-tap-highlight-color: transparent; padding: 4px 10px;" title="Toque 3 vezes rápido para abrir o Painel Privado">RELÓGIO KONGO</div>
 
-    <!-- Relógio N'TU com Alerta Visual (Pulso Sagrado) e Som Harmónico 432 Hz Automático -->
+    <!-- Bloco 1 (Topo): Secção Astronómica / Lunar Kongo (NVULA -> Lua -> Jornada -> Dia da Semana) -->
+    <div class="info-astro">NVULA 6008</div>
+    <div class="jornada-texto" id="txtLuaKongo">9ª LUA • ISEKELE</div>
+    <div class="jornada-numero" id="txtJornadaKongo">4ª JORNADA</div>
+    <div class="dia-semana" id="txtDiaSemana">primeiro dia</div>
+
+    <hr class="linha-divisorias">
+
+    <!-- Bloco 2: Relógio N'TU com Alerta Visual (Pulso Sagrado) e Som Harmónico 432 Hz Automático -->
     <div class="hora-destaque" id="txtHoraNtu">0ª HORA DO DIA</div>
     <div class="sub-hora" id="txtNomeNtu">Zinga</div>
     <div class="tempo-detalhe" id="txtContadorMinSec">00 minutos • 00 segundos</div>
 
     <hr class="linha-divisorias">
 
-    <!-- Secção Astronómica com Hierarquia Cósmica Estrita: Ano -> Lua -> Jornada -> Dia da Semana -->
-    <div class="info-astro">NVULA 6008</div>
-    <div class="jornada-texto" id="txtLuaKongo">9ª LUA • ISEKELE</div>
-    <div class="jornada-numero" id="txtJornadaKongo" style="font-size: 15px; color: var(--date-color); font-weight: 600; letter-spacing: 1.5px; margin: 4px 0 6px; text-transform: uppercase;">4ª JORNADA</div>
-    <div class="dia-semana" id="txtDiaSemana">primeiro dia</div>
-
-    <hr class="linha-divisorias">
-
-    <div style="font-size: 12px; color: #888;" id="txtRelogioGregoriano">--:--:--<br>--/--/----</div>
+    <!-- Bloco 3: Identificação e Exibição do Calendário Gregoriano -->
+    <div class="gregorian-label">Calendário Gregoriano</div>
+    <div id="txtRelogioGregoriano">--:--:--<br>--/--/----</div>
 
     <div class="buttons-container">
-        <button onclick="toggleTheme()">Mudar Tema</button>
-        <button onclick="openStandby()">Modo StandBy ⚡</button>
-        <button onclick="openCalendarModal()">Calendário 📅</button>
-        <button onclick="openWidgetModal()">Widgets 📱</button>
-        <button onclick="openSacredGeometryModal()">Saber ✦</button>
-        <button onclick="closeApp()">Fechar App</button>
+        <button type="button" onclick="toggleTheme()">Mudar Tema</button>
+        <button type="button" onclick="openStandby()">Modo StandBy ⚡</button>
+        <button type="button" onclick="openCalendarModal()">Calendário 📅</button>
+        <button type="button" onclick="openWidgetModal()">Widgets 📱</button>
+        <button type="button" onclick="openSacredGeometryModal()">Saber ✦</button>
+        <button type="button" onclick="closeApp()">Fechar App</button>
     </div>
 
-    <!-- Indicador Cósmico (Fase Diurna / Noturna) -->
-    <div id="badgeFaseCosmica" style="margin-top: 10px; font-size: 11px; color: var(--text-mins); display: flex; align-items: center; gap: 8px; justify-content: center; flex-wrap: wrap;">
-        <span id="textoFaseCosmica" style="color: var(--gold-secondary); font-weight: 600;">🌙 Fase Noturna • Ouro Místico</span>
+    <!-- Indicador Cósmico / Modo de Tema -->
+    <div id="badgeFaseCosmica" onclick="resetThemeToAuto()" style="margin-top: 10px; font-size: 11px; color: var(--text-gold); display: flex; align-items: center; gap: 8px; justify-content: center; flex-wrap: wrap; position: relative; z-index: 20; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: color 1.5s ease;">
+        <span id="textoFaseCosmica" style="color: var(--text-gold); font-weight: 600;">🌙 Fase Noturna • Ouro Místico</span>
     </div>
 
-    <div style="margin-top: 6px; font-size: 11px; color: var(--text-mins); cursor: pointer;" onclick="toggleAutoLandscape()" id="rotationSensorBadge">
-        🔄 Sensor de Rotação: <span style="color: var(--gold-secondary); font-weight: bold;">StandBy em Paisagem Ativo</span>
+    <div style="margin-top: 6px; font-size: 11px; color: var(--text-gold); cursor: pointer; position: relative; z-index: 20; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: color 1.5s ease;" onclick="toggleAutoLandscape()" id="rotationSensorBadge">
+        🔄 Sensor de Rotação: <span style="color: var(--text-gold); font-weight: bold;">StandBy em Paisagem Ativo</span>
     </div>
 
     <div class="rodape-credito">
@@ -958,8 +1268,8 @@
             </div>
 
             <div id="standbyAnalogView" style="display: none; align-items: center; justify-content: center; gap: 32px; flex-wrap: wrap; width: 100%; padding: 10px 0;">
-                <div style="position: relative; width: 180px; height: 180px;">
-                    <svg viewBox="0 0 200 200" width="180" height="180" style="filter: drop-shadow(0 0 12px rgba(212, 175, 55, 0.35));">
+                <div style="position: relative; width: 180px; height: 180px; pointer-events: none;">
+                    <svg viewBox="0 0 200 200" width="180" height="180" style="filter: drop-shadow(0 0 12px rgba(212, 175, 55, 0.35)); pointer-events: none;">
                         <circle cx="100" cy="100" r="94" fill="#060606" stroke="var(--gold-secondary)" stroke-width="2.5" />
                         <circle cx="100" cy="100" r="88" fill="none" stroke="var(--line-color)" stroke-width="1" stroke-dasharray="3 3" />
                         <line x1="100" y1="16" x2="100" y2="184" stroke="rgba(212, 175, 55, 0.35)" stroke-width="1.2" />
@@ -1032,7 +1342,7 @@
             </div>
 
             <div style="margin-top: 16px;">
-                <button onclick="pinWidgetToHomeScreen()" style="background-color: var(--gold-secondary); color: #050505; width: 100%; padding: 12px; border-radius: 10px; font-weight: bold; font-size: 13px; margin-bottom: 10px;">
+                <button onclick="pinWidgetToHomeScreen()" style="background-color: #D4AF37; color: #050505; width: 100%; padding: 12px; border-radius: 10px; font-weight: bold; font-size: 13px; margin-bottom: 10px;">
                     📌 Adicionar Widget ao Ecrã Inicial
                 </button>
                 <div id="widgetToast" style="display: none; background: rgba(212, 175, 55, 0.15); border: 1px solid var(--gold-secondary); border-radius: 8px; padding: 10px; font-size: 12px; color: var(--gold-primary); margin-bottom: 10px;">
@@ -1068,9 +1378,9 @@
                 Cosmograma Dikenga Dia Kongo & Contagem Temporal N'TU (Ciclo de 0 a 12 Horas)
             </p>
 
-            <div style="margin: 0 auto 14px; max-width: 240px;">
-                <svg viewBox="0 0 240 240" width="100%" height="auto" style="filter: drop-shadow(0 0 16px rgba(212, 175, 55, 0.4));">
-                    <circle cx="120" cy="120" r="110" fill="#050505" stroke="var(--gold-secondary)" stroke-width="2.5" />
+            <div style="margin: 0 auto 14px; max-width: 240px; pointer-events: none;">
+                <svg viewBox="0 0 240 240" width="100%" height="auto" style="filter: drop-shadow(0 0 16px rgba(212, 175, 55, 0.4)); pointer-events: none;">
+                    <circle cx="120" cy="120" r="110" fill="var(--bg-color)" stroke="var(--gold-secondary)" stroke-width="2.5" />
                     <circle cx="120" cy="120" r="102" fill="none" stroke="var(--line-color)" stroke-width="1" stroke-dasharray="4 3" />
                     <circle cx="120" cy="120" r="72" fill="none" stroke="rgba(212, 175, 55, 0.2)" stroke-width="1" />
 
@@ -1080,16 +1390,16 @@
                     <line x1="120" y1="10" x2="120" y2="230" stroke="rgba(212, 175, 55, 0.4)" stroke-width="1.5" />
 
                     <!-- Marcadores dos 4 Quadrantes Sagrados do Saber -->
-                    <circle cx="120" cy="22" r="8" fill="#F0C63E" stroke="#050505" stroke-width="2" />
+                    <circle cx="120" cy="22" r="8" fill="#F0C63E" stroke="var(--bg-color)" stroke-width="2" />
                     <text x="120" y="42" fill="var(--gold-primary)" font-size="10" font-weight="bold" text-anchor="middle">TUKULA (12H / 6ª DIA)</text>
 
-                    <circle cx="218" cy="120" r="8" fill="#FFFAC4" stroke="#050505" stroke-width="2" />
+                    <circle cx="218" cy="120" r="8" fill="#FFFAC4" stroke="var(--bg-color)" stroke-width="2" />
                     <text x="175" y="136" fill="var(--gold-primary)" font-size="9" font-weight="bold" text-anchor="middle">LUVEMBA (0H N)</text>
 
-                    <circle cx="120" cy="218" r="8" fill="#D4AF37" stroke="#050505" stroke-width="2" />
+                    <circle cx="120" cy="218" r="8" fill="#D4AF37" stroke="var(--bg-color)" stroke-width="2" />
                     <text x="120" y="206" fill="var(--gold-primary)" font-size="10" font-weight="bold" text-anchor="middle">MUSONI (6ª NOITE)</text>
 
-                    <circle cx="22" cy="120" r="8" fill="#DFBE91" stroke="#050505" stroke-width="2" />
+                    <circle cx="22" cy="120" r="8" fill="#DFBE91" stroke="var(--bg-color)" stroke-width="2" />
                     <text x="65" y="136" fill="var(--gold-primary)" font-size="9" font-weight="bold" text-anchor="middle">KALA (0H D)</text>
 
                     <!-- Espiral Sagrada -->
@@ -1103,7 +1413,7 @@
                     />
 
                     <!-- Centro Sagrado -->
-                    <circle cx="120" cy="120" r="5" fill="var(--gold-primary)" stroke="#050505" stroke-width="1.5" />
+                    <circle cx="120" cy="120" r="5" fill="var(--gold-primary)" stroke="var(--bg-color)" stroke-width="1.5" />
                 </svg>
             </div>
 
@@ -1158,11 +1468,11 @@
     <div id="popupAlertaOverlay" class="popup-alerta-overlay" onclick="fecharAlertaKongo()">
         <div id="popupAlerta3D" onclick="event.stopPropagation()" role="dialog" aria-modal="true">
             <div style="display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 8px;">
-                <span style="font-size: 18px; color: #FFD700;">✦</span>
-                <h3 style="margin: 0; font-size: 16px; color: #FFD700; letter-spacing: 1.5px; text-transform: uppercase; font-weight: 800;">
+                <span style="font-size: 18px; color: var(--text-gold);">✦</span>
+                <h3 style="margin: 0; font-size: 16px; color: var(--text-gold); letter-spacing: 1.5px; text-transform: uppercase; font-weight: 800;">
                     Relógio Kongo
                 </h3>
-                <span style="font-size: 18px; color: #FFD700;">✦</span>
+                <span style="font-size: 18px; color: var(--text-gold);">✦</span>
             </div>
 
             <div class="popup-conteudo-texto" id="popupAlertaTexto"></div>
@@ -1182,12 +1492,12 @@
 
     <!-- PAINEL PRIVADO DE ADMINISTRADOR (ACESSO POR TRIPLO CLIQUE NO TÍTULO) -->
     <div id="painelAdminModal" class="widget-modal-overlay">
-        <div id="painelAdmin" class="widget-modal-content" style="max-width: 440px; background-color: #0c0b08; border: 2px solid #D4AF37; box-shadow: 0 0 30px rgba(212, 175, 55, 0.45); text-align: left; padding: 24px;">
+        <div id="painelAdmin" class="widget-modal-content" style="max-width: 440px; border: 2px solid var(--gold-secondary); box-shadow: 0 0 30px rgba(212, 175, 55, 0.35); text-align: left; padding: 24px;">
             <button class="standby-close-btn" onclick="fecharPainelAdmin()" title="Fechar Painel Privado">✕</button>
 
             <div style="display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 8px; border-bottom: 1px solid rgba(212, 175, 55, 0.3); padding-bottom: 10px;">
                 <span style="font-size: 18px;">🔒</span>
-                <h3 style="margin: 0; color: #D4AF37; font-size: 16px; letter-spacing: 1.5px; text-align: center;">
+                <h3 style="margin: 0; color: var(--gold-primary); font-size: 16px; letter-spacing: 1.5px; text-align: center;">
                     PAINEL DE CONTROLO PRIVADO
                 </h3>
             </div>
@@ -1195,17 +1505,17 @@
                 Métricas exclusivas em tempo real sincronizadas via Firebase Realtime Database.
             </p>
 
-            <div class="dado-estatistica" style="margin: 14px 0; font-size: 15px; color: #FFFAC4; display: flex; justify-content: space-between; align-items: center; background: rgba(212, 175, 55, 0.08); padding: 12px 16px; border-radius: 10px; border: 1px solid rgba(212, 175, 55, 0.25);">
+            <div class="dado-estatistica" style="margin: 14px 0; font-size: 15px; color: var(--date-color); display: flex; justify-content: space-between; align-items: center; background: rgba(212, 175, 55, 0.08); padding: 12px 16px; border-radius: 10px; border: 1px solid rgba(212, 175, 55, 0.25);">
                 <span>📊 Total de Acessos:</span>
-                <strong id="contadorVisitas" style="font-size: 20px; color: #F0C63E; font-variant-numeric: tabular-nums;">A carregar...</strong>
+                <strong id="contadorVisitas" style="font-size: 20px; color: var(--gold-primary); font-variant-numeric: tabular-nums;">A carregar...</strong>
             </div>
 
-            <div class="dado-estatistica" style="margin: 14px 0; font-size: 15px; color: #FFFAC4; display: flex; justify-content: space-between; align-items: center; background: rgba(212, 175, 55, 0.08); padding: 12px 16px; border-radius: 10px; border: 1px solid rgba(212, 175, 55, 0.25);">
+            <div class="dado-estatistica" style="margin: 14px 0; font-size: 15px; color: var(--date-color); display: flex; justify-content: space-between; align-items: center; background: rgba(212, 175, 55, 0.08); padding: 12px 16px; border-radius: 10px; border: 1px solid rgba(212, 175, 55, 0.25);">
                 <span>📱 Instalações WebApp (PWA):</span>
-                <strong id="contadorInstalacoes" style="font-size: 20px; color: #F0C63E; font-variant-numeric: tabular-nums;">A carregar...</strong>
+                <strong id="contadorInstalacoes" style="font-size: 20px; color: var(--gold-primary); font-variant-numeric: tabular-nums;">A carregar...</strong>
             </div>
 
-            <div style="background: #080808; border: 1px solid var(--line-color); border-radius: 10px; padding: 12px; margin-bottom: 16px; font-size: 11px; color: var(--text-mins); line-height: 1.5;">
+            <div style="background: rgba(212, 175, 55, 0.06); border: 1px solid var(--line-color); border-radius: 10px; padding: 12px; margin-bottom: 16px; font-size: 11px; color: var(--text-mins); line-height: 1.5;">
                 <div style="color: var(--gold-secondary); font-weight: bold; margin-bottom: 4px;">
                     📡 Estado da Conexão Firebase:
                 </div>
@@ -1231,12 +1541,29 @@
     </div>
 
     <script>
-        // Registro do Service Worker para suporte PWA / 100% offline
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js').catch(() => {});
-            });
-        }
+        // Registo protegido do Service Worker para suporte PWA 100% offline (Android, iOS, Desktop e MacBook)
+        try {
+            if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && navigator.serviceWorker) {
+                window.addEventListener('load', () => {
+                    try {
+                        navigator.serviceWorker
+                            .register('./sw.js', { scope: './' })
+                            .then((reg) => {
+                                try {
+                                    if (reg && typeof reg.update === 'function' && navigator.onLine !== false) {
+                                        reg.update().catch(() => {});
+                                    }
+                                } catch (e) {}
+                            })
+                            .catch(() => {
+                                try {
+                                    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+                                } catch (e) {}
+                            });
+                    } catch (e) {}
+                });
+            }
+        } catch (e) {}
 
         const CFG = {
             anchorLocal: "2026-04-02T00:00:00",
@@ -1341,56 +1668,70 @@
 
         // Função Global de Mensagens / Caixa de Diálogo Flutuante 3D (#popupAlerta3D)
         function mostrarAlertaKongo(mensagem) {
-            const overlay = document.getElementById('popupAlertaOverlay');
-            const textoEl = document.getElementById('popupAlertaTexto');
-            if (textoEl) textoEl.innerText = mensagem;
-            if (overlay) overlay.style.display = 'flex';
+            try {
+                const overlay = document.getElementById('popupAlertaOverlay');
+                const textoEl = document.getElementById('popupAlertaTexto');
+                if (textoEl) textoEl.innerText = mensagem;
+                if (overlay) overlay.style.display = 'flex';
+            } catch (e) {}
         }
 
         function fecharAlertaKongo() {
-            const overlay = document.getElementById('popupAlertaOverlay');
-            if (overlay) overlay.style.display = 'none';
+            try {
+                const overlay = document.getElementById('popupAlertaOverlay');
+                if (overlay) overlay.style.display = 'none';
+            } catch (e) {}
         }
 
         // Notificação do app apresenta hora e data NTU e ciclo dos dias na caixa 3D customizada
-        window.addEventListener('load', () => {
-            setTimeout(() => {
-                const ntu = calculateNtu();
-                const msg = "Relógio Kongo • Sabedoria Ancestral\n\nHora NTU: " + ntu.horaNtu + "\nData NTU: " + ntu.dataNtu + "\nDia da Semana: " + ntu.diaSemanaUpper + "\n\nBaseado no conhecimento do N'tothila TadiDiambuisu Evô TadiDiantedimisi\nDesenvolvido por Príncipe Muinda Na'Yah com ajuda da OpenAi é do Gemini";
-                
-                mostrarAlertaKongo(msg);
+        try {
+            window.addEventListener('load', () => {
+                setTimeout(() => {
+                    try {
+                        const ntu = calculateNtu();
+                        const msg = "Relógio Kongo • Sabedoria Ancestral\n\nHora NTU: " + ntu.horaNtu + "\nData NTU: " + ntu.dataNtu + "\nDia da Semana: " + ntu.diaSemanaUpper + "\n\nBaseado no conhecimento do N'tothila TadiDiambuisu Evô TadiDiantedimisi\nDesenvolvido por Príncipe Muinda Na'Yah com ajuda da OpenAi é do Gemini";
+                        mostrarAlertaKongo(msg);
 
-                // Notificação de sistema do telemóvel/PWA
-                if ('Notification' in window) {
-                    if (Notification.permission === 'granted') {
-                        try {
-                            new Notification("Relógio Kongo • Tempo NTU", {
-                                body: ntu.horaNtu + "\n" + ntu.dataNtu + " • " + ntu.diaSemanaUpper,
-                                icon: 'icon.png'
-                            });
-                        } catch (e) {}
-                    } else if (Notification.permission !== 'denied') {
-                        Notification.requestPermission().then(permission => {
-                            if (permission === 'granted') {
+                        if (typeof window !== 'undefined' && 'Notification' in window && typeof Notification !== 'undefined') {
+                            const sendSystemNotif = () => {
                                 try {
                                     new Notification("Relógio Kongo • Tempo NTU", {
                                         body: ntu.horaNtu + "\n" + ntu.dataNtu + " • " + ntu.diaSemanaUpper,
                                         icon: 'icon.png'
                                     });
                                 } catch (e) {}
+                            };
+
+                            if (Notification.permission === 'granted') {
+                                sendSystemNotif();
+                            } else if (Notification.permission !== 'denied' && typeof Notification.requestPermission === 'function') {
+                                const permRes = Notification.requestPermission((permission) => {
+                                    if (permission === 'granted') sendSystemNotif();
+                                });
+                                if (permRes && typeof permRes.then === 'function') {
+                                    permRes.then((permission) => {
+                                        if (permission === 'granted') sendSystemNotif();
+                                    }).catch(() => {});
+                                }
                             }
-                        });
-                    }
-                }
-            }, 300);
-        });
+                        }
+                    } catch (e) {}
+                }, 300);
+            });
+        } catch (e) {}
 
         function openSacredGeometryModal() {
-            document.getElementById('sacredGeometryModal').style.display = 'flex';
+            try {
+                const el = document.getElementById('sacredGeometryModal');
+                if (el) el.style.display = 'flex';
+            } catch (e) {}
         }
 
         function closeSacredGeometryModal() {
-            document.getElementById('sacredGeometryModal').style.display = 'none';
+            try {
+                const el = document.getElementById('sacredGeometryModal');
+                if (el) el.style.display = 'none';
+            } catch (e) {}
         }
 
         // ==========================================
@@ -1447,22 +1788,30 @@
         }
 
         function openCalendarModal() {
-            const ntu = calculateNtu();
-            calViewMode = 'grid';
-            calSelectedNvula = ntu.nvula;
-            calSelectedLuaIdx = ntu.luaIndex0;
-            calSelectedJornada = ntu.jornada;
-            renderCalendarModal();
-            document.getElementById('calendarModal').style.display = 'flex';
+            try {
+                const ntu = calculateNtu();
+                calViewMode = 'grid';
+                calSelectedNvula = ntu.nvula;
+                calSelectedLuaIdx = ntu.luaIndex0;
+                calSelectedJornada = ntu.jornada;
+                renderCalendarModal();
+                const modal = document.getElementById('calendarModal');
+                if (modal) modal.style.display = 'flex';
+            } catch (e) {}
         }
 
         function closeCalendarModal() {
-            document.getElementById('calendarModal').style.display = 'none';
+            try {
+                const modal = document.getElementById('calendarModal');
+                if (modal) modal.style.display = 'none';
+            } catch (e) {}
         }
 
         function setCalendarViewMode(mode) {
-            calViewMode = mode;
-            renderCalendarModal();
+            try {
+                calViewMode = mode;
+                renderCalendarModal();
+            } catch (e) {}
         }
 
         function calPrevLua() {
@@ -1610,39 +1959,77 @@
         }
 
         function closeApp() {
-            if (window.navigator && window.navigator.app && typeof window.navigator.app.exitApp === 'function') {
-                window.navigator.app.exitApp();
-            } else {
+            try {
+                if (window.navigator && window.navigator.app && typeof window.navigator.app.exitApp === 'function') {
+                    window.navigator.app.exitApp();
+                    return;
+                }
+            } catch (e) {}
+
+            try {
                 window.close();
-                setTimeout(() => {
+            } catch (e) {}
+
+            setTimeout(() => {
+                try {
                     if (!document.hidden) {
-                        window.location.href = "about:blank";
+                        mostrarAlertaKongo("Para sair do Relógio Kongo neste dispositivo, feche a janela ou utilize o gesto/botão inicial do sistema.");
                     }
-                }, 150);
+                } catch (e) {}
+            }, 180);
+        }
+
+        const THEME_STORAGE_KEY = 'kongo_tema_override';
+
+        function readSavedThemeOverride() {
+            const saved = safeLocalGet(THEME_STORAGE_KEY);
+            return (saved === 'claro' || saved === 'escuro') ? saved : null;
+        }
+
+        function saveThemeOverride(val) {
+            if (val === 'claro' || val === 'escuro') {
+                safeLocalSet(THEME_STORAGE_KEY, val);
+            } else {
+                safeLocalRemove(THEME_STORAGE_KEY);
             }
         }
 
-        let isDarkMode = true;
+        // Controlo de Estado do Tema: 'claro' | 'escuro' | null (null = automático por hora N'TU)
+        let modoTemaOverride = readSavedThemeOverride();
+        window.modoTemaOverride = modoTemaOverride;
         let audioContext = null;
 
         function getAudioContext() {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (!AudioCtx) return null;
-            if (!audioContext) audioContext = new AudioCtx();
-            return audioContext;
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return null;
+                if (!audioContext) audioContext = new AudioCtx();
+                return audioContext;
+            } catch (e) {
+                return null;
+            }
         }
 
         function initAudioOnUserInteraction() {
-            const unlock = () => {
-                const ctx = getAudioContext();
-                if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
-                window.removeEventListener('click', unlock);
-                window.removeEventListener('touchstart', unlock);
-                window.removeEventListener('keydown', unlock);
-            };
-            window.addEventListener('click', unlock, { passive: true });
-            window.addEventListener('touchstart', unlock, { passive: true });
-            window.addEventListener('keydown', unlock, { passive: true });
+            try {
+                const unlock = () => {
+                    try {
+                        const ctx = getAudioContext();
+                        if (ctx && ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+                            ctx.resume().catch(() => {});
+                        }
+                    } catch (e) {} finally {
+                        try {
+                            window.removeEventListener('click', unlock);
+                            window.removeEventListener('touchstart', unlock);
+                            window.removeEventListener('keydown', unlock);
+                        } catch (e) {}
+                    }
+                };
+                window.addEventListener('click', unlock, { passive: true });
+                window.addEventListener('touchstart', unlock, { passive: true });
+                window.addEventListener('keydown', unlock, { passive: true });
+            } catch (e) {}
         }
         initAudioOnUserInteraction();
 
@@ -1650,98 +2037,132 @@
             try {
                 const ctx = getAudioContext();
                 if (!ctx) return;
-                if (ctx.state === 'suspended') {
-                    ctx.resume().then(() => playChimeNodes(ctx)).catch(() => {});
+                if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+                    ctx.resume().then(() => {
+                        try { playChimeNodes(ctx); } catch (e) {}
+                    }).catch(() => {});
                 } else {
                     playChimeNodes(ctx);
                 }
-            } catch (e) {
-                console.warn('[Relógio Kongo] Áudio 432Hz:', e);
-            }
+            } catch (e) {}
         }
 
         function playChimeNodes(ctx) {
-            const now = ctx.currentTime;
-            const duration = 3.6;
+            try {
+                const now = ctx.currentTime;
+                const duration = 3.6;
 
-            const masterGain = ctx.createGain();
-            masterGain.gain.setValueAtTime(0.0001, now);
-            masterGain.gain.linearRampToValueAtTime(0.18, now + 0.08);
-            masterGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+                const masterGain = ctx.createGain();
+                masterGain.gain.setValueAtTime(0.0001, now);
+                masterGain.gain.linearRampToValueAtTime(0.18, now + 0.08);
+                masterGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
-            const lowPass = ctx.createBiquadFilter();
-            lowPass.type = 'lowpass';
-            lowPass.frequency.setValueAtTime(1400, now);
-            lowPass.frequency.exponentialRampToValueAtTime(500, now + duration);
+                const lowPass = ctx.createBiquadFilter();
+                lowPass.type = 'lowpass';
+                lowPass.frequency.setValueAtTime(1400, now);
+                lowPass.frequency.exponentialRampToValueAtTime(500, now + duration);
 
-            masterGain.connect(lowPass);
-            lowPass.connect(ctx.destination);
+                masterGain.connect(lowPass);
+                lowPass.connect(ctx.destination);
 
-            // Fundamental Sagrado 432 Hz
-            const oscFundamental = ctx.createOscillator();
-            oscFundamental.type = 'sine';
-            oscFundamental.frequency.setValueAtTime(432, now);
-            const g1 = ctx.createGain();
-            g1.gain.setValueAtTime(0.85, now);
-            oscFundamental.connect(g1);
-            g1.connect(masterGain);
+                // Fundamental Sagrado 432 Hz
+                const oscFundamental = ctx.createOscillator();
+                oscFundamental.type = 'sine';
+                oscFundamental.frequency.setValueAtTime(432, now);
+                const g1 = ctx.createGain();
+                g1.gain.setValueAtTime(0.85, now);
+                oscFundamental.connect(g1);
+                g1.connect(masterGain);
 
-            // Sub-harmónico 216 Hz
-            const oscSub = ctx.createOscillator();
-            oscSub.type = 'sine';
-            oscSub.frequency.setValueAtTime(216, now);
-            const g2 = ctx.createGain();
-            g2.gain.setValueAtTime(0.25, now);
-            oscSub.connect(g2);
-            g2.connect(masterGain);
+                // Sub-harmónico 216 Hz
+                const oscSub = ctx.createOscillator();
+                oscSub.type = 'sine';
+                oscSub.frequency.setValueAtTime(216, now);
+                const g2 = ctx.createGain();
+                g2.gain.setValueAtTime(0.25, now);
+                oscSub.connect(g2);
+                g2.connect(masterGain);
 
-            // Oitava Cósmica 864 Hz
-            const oscHarmonic = ctx.createOscillator();
-            oscHarmonic.type = 'sine';
-            oscHarmonic.frequency.setValueAtTime(864, now);
-            const g3 = ctx.createGain();
-            g3.gain.setValueAtTime(0.12, now);
-            oscHarmonic.connect(g3);
-            g3.connect(masterGain);
+                // Oitava Cósmica 864 Hz
+                const oscHarmonic = ctx.createOscillator();
+                oscHarmonic.type = 'sine';
+                oscHarmonic.frequency.setValueAtTime(864, now);
+                const g3 = ctx.createGain();
+                g3.gain.setValueAtTime(0.12, now);
+                oscHarmonic.connect(g3);
+                g3.connect(masterGain);
 
-            oscFundamental.start(now);
-            oscSub.start(now);
-            oscHarmonic.start(now);
+                oscFundamental.start(now);
+                oscSub.start(now);
+                oscHarmonic.start(now);
 
-            oscFundamental.stop(now + duration);
-            oscSub.stop(now + duration);
-            oscHarmonic.stop(now + duration);
+                oscFundamental.stop(now + duration);
+                oscSub.stop(now + duration);
+                oscHarmonic.stop(now + duration);
+            } catch (e) {}
         }
 
 
-        // Temas Dinâmicos Diurnos e Noturnos (Adaptação Cósmica):
-        // Horas Diurnas (1ª a 6ª hora): tons iluminados (fundo basalto aquecido #0c0a00 e dourado vibrante #FFD700)
-        // Horas Noturnas (7ª a 12ª hora e 0ª hora): recolhimento cósmico (fundo basalto profundo #050505 e ouro místico #D4AF37)
-        function applyCosmicTheme(hourNumber, isDark) {
+        // Temas Dinâmicos Diurnos, Noturnos e Manuais (Adaptação Cósmica):
+        // Modo Claro ('claro'): pergaminho marfim #F6F1E3 com dourado profundo #8A6508 e contraste #1A1508
+        // Modo Escuro ('escuro'): basalto profundo #050505 e ouro imperial #D4AF37
+        // Automático (null): Horas Diurnas (1ª a 6ª hora) #0c0a00/#FFD700 vs Horas Noturnas (7ª a 12ª e 0ª) #050505/#D4AF37
+        function applyCosmicTheme(hourNumber, override) {
             const root = document.documentElement;
             const body = document.body;
+            const txtFase = document.getElementById('textoFaseCosmica');
+            const badge = document.getElementById('badgeFaseCosmica');
 
-            if (!isDark) {
+            if (override === 'claro') {
                 body.classList.add('light-mode');
-                root.removeAttribute('data-fase-kongo');
-                body.removeAttribute('data-fase-kongo');
-                root.style.setProperty('--bg-color', '#FDFBF7');
-                root.style.setProperty('--text-gold', '#8C6D1F');
-                root.style.setProperty('--sub-gold', '#594311');
-                root.style.setProperty('--glow-intensity', '0.2');
-                root.style.setProperty('--gold-primary', '#8C6D1F');
-                root.style.setProperty('--gold-secondary', '#594311');
-                root.style.setProperty('--text-mins', '#6E5B37');
-                root.style.setProperty('--line-color', '#D6C4A1');
-                root.style.setProperty('--date-color', '#4A3B18');
-                root.style.setProperty('--credit-color', '#8A7952');
+                root.setAttribute('data-fase-kongo', 'claro');
+                body.setAttribute('data-fase-kongo', 'claro');
+                root.style.setProperty('--bg-color', '#F6F1E3');
+                root.style.setProperty('--text-gold', '#8A6508');
+                root.style.setProperty('--sub-gold', '#6E4F05');
+                root.style.setProperty('--glow-intensity', '0.08');
+                root.style.setProperty('--gold-primary', '#8A6508');
+                root.style.setProperty('--gold-secondary', '#6E4F05');
+                root.style.setProperty('--text-mins', '#4A3E22');
+                root.style.setProperty('--line-color', '#C9B98E');
+                root.style.setProperty('--date-color', '#1A1508');
+                root.style.setProperty('--credit-color', '#5E5132');
+                if (txtFase) txtFase.innerText = "☀️ Modo Claro • Pergaminho Imperial (Toque p/ Automático)";
+                if (badge) {
+                    badge.style.cursor = 'pointer';
+                    badge.title = "Toque para regressar ao modo automático por hora N'TU";
+                }
                 return;
             }
 
             body.classList.remove('light-mode');
 
+            if (override === 'escuro') {
+                root.setAttribute('data-fase-kongo', 'escuro');
+                body.setAttribute('data-fase-kongo', 'escuro');
+                root.style.setProperty('--bg-color', '#050505');
+                root.style.setProperty('--text-gold', '#D4AF37');
+                root.style.setProperty('--sub-gold', '#C5A059');
+                root.style.setProperty('--glow-intensity', '0.35');
+                root.style.setProperty('--gold-primary', '#D4AF37');
+                root.style.setProperty('--gold-secondary', '#C5A059');
+                root.style.setProperty('--text-mins', '#DFBE91');
+                root.style.setProperty('--line-color', '#4A3B18');
+                root.style.setProperty('--date-color', '#FFF1C2');
+                root.style.setProperty('--credit-color', '#8A784E');
+                if (txtFase) txtFase.innerText = "🌙 Modo Escuro • Basalto Imperial (Toque p/ Automático)";
+                if (badge) {
+                    badge.style.cursor = 'pointer';
+                    badge.title = "Toque para regressar ao modo automático por hora N'TU";
+                }
+                return;
+            }
+
             const isDiurna = hourNumber >= 1 && hourNumber <= 6;
-            const txtFase = document.getElementById('textoFaseCosmica');
+            if (badge) {
+                badge.style.cursor = 'default';
+                badge.removeAttribute('title');
+            }
 
             if (isDiurna) {
                 root.setAttribute('data-fase-kongo', 'diurna');
@@ -1775,10 +2196,30 @@
         }
 
         function toggleTheme() {
-            isDarkMode = !isDarkMode;
-            const nowNtu = calculateNtu();
-            applyCosmicTheme(nowNtu.hourNumber, isDarkMode);
+            try {
+                modoTemaOverride = modoTemaOverride === 'claro' ? 'escuro' : 'claro';
+                window.modoTemaOverride = modoTemaOverride;
+                saveThemeOverride(modoTemaOverride);
+                const nowNtu = calculateNtu();
+                applyCosmicTheme(nowNtu.hourNumber, modoTemaOverride);
+            } catch (e) {}
         }
+
+        function resetThemeToAuto() {
+            try {
+                if (modoTemaOverride === null) return;
+                modoTemaOverride = null;
+                window.modoTemaOverride = null;
+                saveThemeOverride(null);
+                const nowNtu = calculateNtu();
+                applyCosmicTheme(nowNtu.hourNumber, null);
+            } catch (e) {}
+        }
+
+        // Garante aplicação imediata do tema guardado (ou automático) no arranque
+        try {
+            applyCosmicTheme(calculateNtu().hourNumber, modoTemaOverride);
+        } catch (e) {}
 
         let lastHour = -1;
         let lastMinute = -1;
@@ -1790,8 +2231,10 @@
             const currentMinute = now.getMinutes();
             const ntu = calculateNtu(now);
 
-            // Adaptação Cósmica Dinâmica (regras temporais diurnas e noturnas)
-            applyCosmicTheme(ntu.hourNumber, isDarkMode);
+            // Adaptação Cósmica Automática apenas quando modoTemaOverride === null
+            if (modoTemaOverride === null) {
+                applyCosmicTheme(ntu.hourNumber, null);
+            }
 
             // Detetor de Transição de Hora N'TU (comparando ciclo de 0 a 12 com a hora anterior registada)
             if (lastNtuHour !== -1 && ntu.hourNumber !== lastNtuHour) {
@@ -1974,103 +2417,149 @@
         let isCharging = true;
 
         function toggleAutoLandscape() {
-            autoLandscape = !autoLandscape;
-            const badge = document.getElementById('rotationSensorBadge');
-            if (badge) {
-                badge.innerHTML = '🔄 Sensor de Rotação: <span style="color: ' + (autoLandscape ? 'var(--gold-secondary)' : '#666') + '; font-weight: bold;">' + (autoLandscape ? 'StandBy em Paisagem Ativo' : 'Manual') + '</span>';
-            }
+            try {
+                autoLandscape = !autoLandscape;
+                const badge = document.getElementById('rotationSensorBadge');
+                if (badge) {
+                    badge.innerHTML = '🔄 Sensor de Rotação: <span style="color: var(--text-gold); font-weight: bold;">' + (autoLandscape ? 'StandBy em Paisagem Ativo' : 'Manual') + '</span>';
+                }
+            } catch (e) {}
         }
 
         function openStandby() {
-            isStandbyOpen = true;
-            document.getElementById('standbyOverlay').style.display = 'flex';
+            try {
+                isStandbyOpen = true;
+                const el = document.getElementById('standbyOverlay');
+                if (el) el.style.display = 'flex';
+            } catch (e) {}
         }
 
         function closeStandby() {
-            isStandbyOpen = false;
-            document.getElementById('standbyOverlay').style.display = 'none';
+            try {
+                isStandbyOpen = false;
+                const el = document.getElementById('standbyOverlay');
+                if (el) el.style.display = 'none';
+            } catch (e) {}
         }
 
         function setStandbyMode(mode) {
-            standbyMode = mode;
-            document.getElementById('btnStandbyDigital').classList.toggle('active', mode === 'digital');
-            document.getElementById('btnStandbyAnalog').classList.toggle('active', mode === 'analog');
-            document.getElementById('standbyDigitalView').style.display = mode === 'digital' ? 'block' : 'none';
-            document.getElementById('standbyAnalogView').style.display = mode === 'analog' ? 'flex' : 'none';
+            try {
+                standbyMode = mode;
+                const bDig = document.getElementById('btnStandbyDigital');
+                const bAna = document.getElementById('btnStandbyAnalog');
+                const vDig = document.getElementById('standbyDigitalView');
+                const vAna = document.getElementById('standbyAnalogView');
+                if (bDig) bDig.classList.toggle('active', mode === 'digital');
+                if (bAna) bAna.classList.toggle('active', mode === 'analog');
+                if (vDig) vDig.style.display = mode === 'digital' ? 'block' : 'none';
+                if (vAna) vAna.style.display = mode === 'analog' ? 'flex' : 'none';
+            } catch (e) {}
         }
 
         // ==========================================
         // WIDGETS NO ECRÃ PRINCIPAL
         // ==========================================
         function openWidgetModal() {
-            document.getElementById('widgetModal').style.display = 'flex';
+            try {
+                const el = document.getElementById('widgetModal');
+                if (el) el.style.display = 'flex';
+            } catch (e) {}
         }
 
         function closeWidgetModal() {
-            document.getElementById('widgetModal').style.display = 'none';
+            try {
+                const el = document.getElementById('widgetModal');
+                if (el) el.style.display = 'none';
+            } catch (e) {}
         }
 
         function switchWidgetPreview(type) {
-            document.getElementById('btnWidget4x2').classList.toggle('active', type === '4x2');
-            document.getElementById('btnWidget2x2').classList.toggle('active', type === '2x2');
-            document.getElementById('widgetPreview4x2').style.display = type === '4x2' ? 'block' : 'none';
-            document.getElementById('widgetPreview2x2').style.display = type === '2x2' ? 'block' : 'none';
+            try {
+                const b4 = document.getElementById('btnWidget4x2');
+                const b2 = document.getElementById('btnWidget2x2');
+                const p4 = document.getElementById('widgetPreview4x2');
+                const p2 = document.getElementById('widgetPreview2x2');
+                if (b4) b4.classList.toggle('active', type === '4x2');
+                if (b2) b2.classList.toggle('active', type === '2x2');
+                if (p4) p4.style.display = type === '4x2' ? 'block' : 'none';
+                if (p2) p2.style.display = type === '2x2' ? 'block' : 'none';
+            } catch (e) {}
         }
 
         function pinWidgetToHomeScreen() {
-            const toast = document.getElementById('widgetToast');
-            if (toast) {
-                toast.style.display = 'block';
-                setTimeout(() => { toast.style.display = 'none'; }, 5000);
+            try {
+                const toast = document.getElementById('widgetToast');
+                if (toast) {
+                    toast.style.display = 'block';
+                    setTimeout(() => {
+                        try { toast.style.display = 'none'; } catch (e) {}
+                    }, 5000);
+                }
+            } catch (e) {}
+        }
+
+        // Deteção da Bateria (com proteção para iOS/Safari que não expõe getBattery)
+        try {
+            if (typeof navigator !== 'undefined' && typeof navigator.getBattery === 'function') {
+                navigator.getBattery().then(bat => {
+                    try {
+                        isCharging = bat.charging;
+                        batteryPct = Math.round(bat.level * 100);
+                        const txt = (isCharging ? 'A Carregar' : 'Bateria') + ' • ' + batteryPct + '%';
+                        const el = document.getElementById('standbyBatteryText');
+                        if (el) el.innerText = txt;
+                        const wel = document.getElementById('widgetBatteryText');
+                        if (wel) wel.innerText = '⚡ ' + batteryPct + '%';
+                    } catch (e) {}
+                }).catch(() => {});
             }
-        }
+        } catch (e) {}
 
-        // Deteção da Bateria
-        if (navigator.getBattery) {
-            navigator.getBattery().then(bat => {
-                isCharging = bat.charging;
-                batteryPct = Math.round(bat.level * 100);
-                const txt = (isCharging ? 'A Carregar' : 'Bateria') + ' • ' + batteryPct + '%';
-                const el = document.getElementById('standbyBatteryText');
-                if (el) el.innerText = txt;
-                const wel = document.getElementById('widgetBatteryText');
-                if (wel) wel.innerText = '⚡ ' + batteryPct + '%';
-            }).catch(() => {});
-        }
-
-        // Sensor de Rotação (Landscape)
+        // Sensor de Rotação (Landscape) apenas na transição retrato -> paisagem
+        let wasLandscapeSensor = window.innerWidth > window.innerHeight;
         function checkOrientationSensor() {
-            const landscape = window.innerWidth > window.innerHeight;
-            if (landscape && autoLandscape && !isStandbyOpen) {
-                openStandby();
-            }
+            try {
+                const landscape = window.innerWidth > window.innerHeight;
+                if (landscape && !wasLandscapeSensor && autoLandscape && !isStandbyOpen) {
+                    openStandby();
+                }
+                wasLandscapeSensor = landscape;
+            } catch (e) {}
         }
-        window.addEventListener('resize', checkOrientationSensor);
-        window.addEventListener('orientationchange', checkOrientationSensor);
+        try {
+            window.addEventListener('resize', checkOrientationSensor);
+            window.addEventListener('orientationchange', checkOrientationSensor);
+        } catch (e) {}
 
         // Sensor de Giroscópio (3D Tilt) com interpolação suave e filtro de jitter
         let lastRx = 0;
         let lastRy = 0;
         let gyroRAF = null;
 
-        window.addEventListener('deviceorientation', e => {
-            if (e.beta !== null && e.gamma !== null) {
-                const rx = Math.max(-10, Math.min(10, (e.beta - 45) * 0.2));
-                const ry = Math.max(-10, Math.min(10, e.gamma * 0.2));
+        try {
+            window.addEventListener('deviceorientation', e => {
+                try {
+                    if (e.beta !== null && e.gamma !== null) {
+                        const rx = Math.max(-10, Math.min(10, (e.beta - 45) * 0.2));
+                        const ry = Math.max(-10, Math.min(10, e.gamma * 0.2));
 
-                if (Math.abs(rx - lastRx) > 0.2 || Math.abs(ry - lastRy) > 0.2) {
-                    if (gyroRAF !== null) cancelAnimationFrame(gyroRAF);
-                    gyroRAF = requestAnimationFrame(() => {
-                        lastRx = rx;
-                        lastRy = ry;
-                        const card = document.getElementById('standbyCard');
-                        if (card) {
-                            card.style.transform = 'perspective(800px) rotateX(' + (-rx) + 'deg) rotateY(' + ry + 'deg)';
+                        if (Math.abs(rx - lastRx) > 0.2 || Math.abs(ry - lastRy) > 0.2) {
+                            if (gyroRAF !== null) cancelAnimationFrame(gyroRAF);
+                            gyroRAF = requestAnimationFrame(() => {
+                                try {
+                                    lastRx = rx;
+                                    lastRy = ry;
+                                    const card = document.getElementById('standbyCard');
+                                    if (card) {
+                                        card.style.transform = 'perspective(800px) rotateX(' + (-rx) + 'deg) rotateY(' + ry + 'deg)';
+                                    }
+                                } catch (err) {}
+                            });
                         }
-                    });
-                }
-            }
-        });
+                    }
+                } catch (err) {}
+            });
+        } catch (e) {}
 
         // ==========================================
         // CANVAS DE POEIRA DE OURO IMPERIAL FLUTUANTE
@@ -2091,7 +2580,8 @@
             let currentForceX = 0;
             let currentForceY = 0;
 
-            const GOLD_PALETTE = ['#FFFAC4', '#F0C63E', '#D4AF37', '#E5C158', '#DFBE91'];
+            const GOLD_PALETTE_DARK = ['#FFFAC4', '#F0C63E', '#D4AF37', '#E5C158', '#DFBE91'];
+            const GOLD_PALETTE_LIGHT = ['#9A7209', '#8A6508', '#B8860B', '#6E4F05', '#A67C00'];
             const PARTICLE_COUNT = 75;
             let particles = [];
 
@@ -2110,13 +2600,14 @@
             function initParticles() {
                 particles = [];
                 for (let i = 0; i < PARTICLE_COUNT; i++) {
+                    const colorIdx = Math.floor(Math.random() * GOLD_PALETTE_DARK.length);
                     particles.push({
                         x: Math.random() * (width || window.innerWidth || 400),
                         y: Math.random() * (height || window.innerHeight || 800),
                         size: 1.0 + Math.random() * 2.4,
                         baseVx: (Math.random() - 0.5) * 0.35,
                         baseVy: -(0.3 + Math.random() * 0.55),
-                        color: GOLD_PALETTE[Math.floor(Math.random() * GOLD_PALETTE.length)],
+                        colorIdx: colorIdx,
                         baseAlpha: 0.4 + Math.random() * 0.55,
                         pulsePhase: Math.random() * Math.PI * 2,
                         pulseSpeed: 0.02 + Math.random() * 0.04,
@@ -2156,17 +2647,21 @@
                 currentForceX += (targetForceX - currentForceX) * 0.05;
                 currentForceY += (targetForceY - currentForceY) * 0.05;
 
+                const isLightMode = document.body.classList.contains('light-mode');
+                const palette = isLightMode ? GOLD_PALETTE_LIGHT : GOLD_PALETTE_DARK;
+
                 ctx.clearRect(0, 0, width, height);
 
                 for (let i = 0; i < particles.length; i++) {
                     const p = particles[i];
+                    const particleColor = palette[p.colorIdx];
                     const massFactor = p.size / 1.5;
                     p.x += p.baseVx + currentForceX * massFactor;
                     p.y += p.baseVy + currentForceY * massFactor;
 
                     p.pulsePhase += p.pulseSpeed;
                     const shimmer = 0.55 + 0.45 * Math.sin(p.pulsePhase);
-                    const currentAlpha = Math.max(0.08, Math.min(1, p.baseAlpha * shimmer));
+                    const currentAlpha = Math.max(0.08, Math.min(1, p.baseAlpha * shimmer * (isLightMode ? 0.55 : 1)));
 
                     const margin = 20;
                     if (p.x < -margin) p.x = width + margin;
@@ -2177,22 +2672,22 @@
                     ctx.save();
                     ctx.beginPath();
                     ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-                    ctx.fillStyle = p.color;
+                    ctx.fillStyle = particleColor;
                     ctx.globalAlpha = currentAlpha;
-                    ctx.shadowColor = '#F0C63E';
-                    ctx.shadowBlur = p.size > 1.5 ? 12 : 7;
+                    ctx.shadowColor = isLightMode ? '#8A6508' : '#F0C63E';
+                    ctx.shadowBlur = isLightMode ? 3 : (p.size > 1.5 ? 12 : 7);
                     ctx.fill();
 
                     // Auréola suave imperial
                     ctx.beginPath();
                     ctx.arc(p.x, p.y, p.size * 2.2, 0, Math.PI * 2);
-                    ctx.fillStyle = p.color;
-                    ctx.globalAlpha = currentAlpha * 0.22;
+                    ctx.fillStyle = particleColor;
+                    ctx.globalAlpha = currentAlpha * (isLightMode ? 0.14 : 0.22);
                     ctx.fill();
 
                     if (p.size >= 1.6 && shimmer > p.sparkleThreshold) {
                         const crossLen = p.size * 2.2;
-                        ctx.strokeStyle = '#FFFAC4';
+                        ctx.strokeStyle = isLightMode ? '#8A6508' : '#FFFAC4';
                         ctx.lineWidth = 0.7;
                         ctx.globalAlpha = currentAlpha * 0.85;
 

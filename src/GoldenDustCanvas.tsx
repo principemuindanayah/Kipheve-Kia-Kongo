@@ -83,34 +83,48 @@ export const GoldenDustCanvas: React.FC = () => {
     // 1. Deteção do sensor giroscópio (DeviceOrientation)
     let hasGyro = false;
     const handleDeviceOrientation = (e: DeviceOrientationEvent) => {
-      if (e.gamma !== null && e.beta !== null) {
-        hasGyro = true;
-        // gamma: inclinação lateral (esquerda -45° a +45°)
-        // beta: inclinação vertical (posição usual das mãos ~40-50°)
-        const clampedGamma = Math.max(-45, Math.min(45, e.gamma));
-        const clampedBeta = Math.max(-45, Math.min(45, e.beta - 45));
+      try {
+        if (e.gamma !== null && e.beta !== null) {
+          hasGyro = true;
+          const clampedGamma = Math.max(-45, Math.min(45, e.gamma));
+          const clampedBeta = Math.max(-45, Math.min(45, e.beta - 45));
 
-        targetForceX = (clampedGamma / 45) * 1.8;
-        targetForceY = (clampedBeta / 45) * 1.5;
+          targetForceX = (clampedGamma / 45) * 1.8;
+          targetForceY = (clampedBeta / 45) * 1.5;
+        }
+      } catch {
+        // Silencia em dispositivos com sensor restrito
       }
     };
 
     // 2. Fallback de interação com cursor para desktops/laptops
     const handleMouseMove = (e: MouseEvent) => {
-      if (hasGyro) return;
-      const normX = (e.clientX / width) - 0.5;
-      const normY = (e.clientY / height) - 0.5;
-      targetForceX = normX * 1.6;
-      targetForceY = normY * 1.4;
+      try {
+        if (hasGyro || !width || !height) return;
+        const normX = (e.clientX / width) - 0.5;
+        const normY = (e.clientY / height) - 0.5;
+        targetForceX = normX * 1.6;
+        targetForceY = normY * 1.4;
+      } catch {
+        // Silencia
+      }
     };
 
     const handleResize = () => {
-      resize();
+      try {
+        resize();
+      } catch {
+        // Silencia
+      }
     };
 
-    window.addEventListener('deviceorientation', handleDeviceOrientation, { passive: true });
-    window.addEventListener('mousemove', handleMouseMove, { passive: true });
-    window.addEventListener('resize', handleResize);
+    try {
+      window.addEventListener('deviceorientation', handleDeviceOrientation, { passive: true });
+      window.addEventListener('mousemove', handleMouseMove, { passive: true });
+      window.addEventListener('resize', handleResize);
+    } catch {
+      // Silencia
+    }
 
     // Loop de renderização 60FPS com interpolação suave
     let isRunning = true;
@@ -121,6 +135,7 @@ export const GoldenDustCanvas: React.FC = () => {
       currentForceX += (targetForceX - currentForceX) * 0.05;
       currentForceY += (targetForceY - currentForceY) * 0.05;
 
+      const isLightMode = document.body.classList.contains('light-mode');
       ctx.clearRect(0, 0, width, height);
 
       for (let i = 0; i < particles.length; i++) {
@@ -143,29 +158,31 @@ export const GoldenDustCanvas: React.FC = () => {
         if (p.y < -margin) p.y = height + margin;
         if (p.y > height + margin) p.y = -margin;
 
+        const drawColor = isLightMode ? '#9A7209' : p.color;
+
         // Desenhar a partícula com brilho etéreo
         ctx.save();
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fillStyle = p.color;
-        ctx.globalAlpha = currentAlpha;
-        ctx.shadowColor = '#F0C63E';
+        ctx.fillStyle = drawColor;
+        ctx.globalAlpha = isLightMode ? currentAlpha * 0.55 : currentAlpha;
+        ctx.shadowColor = isLightMode ? '#B8860B' : '#F0C63E';
         ctx.shadowBlur = p.size > 1.5 ? 12 : 7;
         ctx.fill();
 
         // Auréola suave imperial
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size * 2.2, 0, Math.PI * 2);
-        ctx.fillStyle = p.color;
-        ctx.globalAlpha = currentAlpha * 0.22;
+        ctx.fillStyle = drawColor;
+        ctx.globalAlpha = (isLightMode ? currentAlpha * 0.12 : currentAlpha * 0.22);
         ctx.fill();
 
         // Cintilação especial em cruz dourada para partículas maiores no ápice do brilho
         if (p.size >= 1.6 && shimmer > p.sparkleThreshold) {
           const crossLen = p.size * 2.2;
-          ctx.strokeStyle = '#FFFAC4';
+          ctx.strokeStyle = isLightMode ? '#8A6508' : '#FFFAC4';
           ctx.lineWidth = 0.7;
-          ctx.globalAlpha = currentAlpha * 0.85;
+          ctx.globalAlpha = isLightMode ? currentAlpha * 0.5 : currentAlpha * 0.85;
 
           ctx.beginPath();
           ctx.moveTo(p.x - crossLen, p.y);

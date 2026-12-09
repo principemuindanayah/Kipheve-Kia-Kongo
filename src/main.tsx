@@ -1,19 +1,42 @@
-import {createRoot} from 'react-dom/client';
+import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 
-// Registo do Service Worker para suporte 100% Offline e PWA a partir da memória do telemóvel
-if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker
-      .register('./sw.js', { scope: './' })
-      .then(reg => {
-        console.log('[Relógio Kongo] Service Worker registado:', reg.scope);
-      })
-      .catch(() => {
-        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
-      });
-  });
+// Registo protegido do Service Worker para suporte 100% Offline (Android, iOS, Desktop e MacBook)
+function registerOfflineServiceWorker(): void {
+  try {
+    if (typeof window === 'undefined' || typeof navigator === 'undefined') return;
+    if (!('serviceWorker' in navigator) || !navigator.serviceWorker) return;
+
+    window.addEventListener('load', () => {
+      try {
+        navigator.serviceWorker
+          .register('/sw.js', { scope: '/' })
+          .then((reg) => {
+            try {
+              if (reg && typeof reg.update === 'function' && navigator.onLine !== false) {
+                reg.update().catch(() => {});
+              }
+            } catch {
+              // Ignora erros de atualização offline
+            }
+          })
+          .catch(() => {
+            try {
+              navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+            } catch {
+              // Ignora fallback offline
+            }
+          });
+      } catch {
+        // Protege browsers com restrições de Service Worker
+      }
+    });
+  } catch {
+    // Nunca bloqueia o arranque da aplicação
+  }
 }
+
+registerOfflineServiceWorker();
 
 createRoot(document.getElementById('root')!).render(<App />);

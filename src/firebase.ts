@@ -1,5 +1,5 @@
-import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getDatabase, ref, runTransaction, onValue } from 'firebase/database';
+import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
+import { getDatabase, ref, runTransaction, onValue, type Database } from 'firebase/database';
 
 export const firebaseConfig = {
   apiKey: "AIzaSyCy8u-i9ZzOnL_ZTO853zaONbKxRLdd0C4",
@@ -12,100 +12,235 @@ export const firebaseConfig = {
   measurementId: "G-9JXHQ1YD7S"
 };
 
-let appInstance: any = null;
-let dbInstance: any = null;
+let appInstance: FirebaseApp | null = null;
+let dbInstance: Database | null = null;
 
 try {
   appInstance = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
   dbInstance = getDatabase(appInstance);
-} catch (e) {
-  console.warn('[Firebase] Inicialização em modo offline/silencioso:', e);
+} catch {
+  appInstance = null;
+  dbInstance = null;
 }
 
 export const db = dbInstance;
 
-/**
- * Registo automático e silencioso de visitas e instalações PWA no Firebase Realtime Database
- */
-export function trackVisitAndInstallation() {
-  if (!db) return;
+const LOCAL_VISITAS_KEY = 'kongo_cache_visitas';
+const LOCAL_INSTALACOES_KEY = 'kongo_cache_instalacoes';
 
+function safeSessionGet(key: string): string | null {
   try {
-    // Evita contar visitas múltiplas na mesma aba por refresh contínuo usando sessionStorage
-    const hasRecordedVisit = sessionStorage.getItem('kongo_session_visited');
-    if (!hasRecordedVisit) {
-      sessionStorage.setItem('kongo_session_visited', 'true');
-      const visitaRef = ref(db, 'estatisticas/visitasTotais');
-      runTransaction(visitaRef, (current) => (current || 0) + 1).catch(() => {});
-    }
-
-    // Registo de PWA instalado
-    const isStandalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-
-    if (isStandalone) {
-      const hasRecordedInstall = localStorage.getItem('kongo_pwa_installed_recorded');
-      if (!hasRecordedInstall) {
-        localStorage.setItem('kongo_pwa_installed_recorded', 'true');
-        const instalacaoRef = ref(db, 'estatisticas/instalacoesPWA');
-        runTransaction(instalacaoRef, (current) => (current || 0) + 1).catch(() => {});
-      }
-    }
-
-    // Ouve evento nativo de instalação PWA caso o utilizador instale agora
-    window.addEventListener('appinstalled', () => {
-      try {
-        localStorage.setItem('kongo_pwa_installed_recorded', 'true');
-        const instalacaoRef = ref(db, 'estatisticas/instalacoesPWA');
-        runTransaction(instalacaoRef, (current) => (current || 0) + 1).catch(() => {});
-      } catch {
-        // Silencia erros offline
-      }
-    }, { once: true });
+    return typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(key) : null;
   } catch {
-    // Silencia erros offline
+    return null;
+  }
+}
+
+function safeSessionSet(key: string, value: string): void {
+  try {
+    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(key, value);
+  } catch {
+    // Silencia restrições de armazenamento (ex: iOS privado)
+  }
+}
+
+function safeLocalGet(key: string): string | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+}
+
+function safeLocalSet(key: string, value: string): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(key, value);
+  } catch {
+    // Silencia restrições de armazenamento (ex: iOS privado)
+  }
+}
+
+function isOfflineNow(): boolean {
+  try {
+    return typeof navigator !== 'undefined' && navigator.onLine === false;
+  } catch {
+    return false;
   }
 }
 
 /**
- * Escuta em tempo real as estatísticas privadas para o painel de administrador
+ * Registo automático e silencioso de visitas e instalações PWA no Firebase Realtime Database
+ */
+export function trackVisitAndInstallation(): void {
+  try {
+    if (typeof window === 'undefined') return;
+
+    const isStandalone = (() => {
+      try {
+        return (
+          (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches) ||
+          (window.navigator as unknown as { standalone?: boolean }).standalone === true
+        );
+      } catch {
+        return false;
+      }
+    })();
+
+    if (!db || isOfflineNow()) {
+      return;
+    }
+
+    const hasRecordedVisit = safeSessionGet('kongo_session_visited');
+    if (!hasRecordedVisit) {
+      safeSessionSet('kongo_session_visited', 'true');
+      try {
+        const visitaRef = ref(db, 'estatisticas/visitasTotais');
+        runTransaction(visitaRef, (current) => (current || 0) + 1).catch(() => {});
+      } catch {
+        // Silencia erros offline
+      }
+    }
+
+    if (isStandalone) {
+      const hasRecordedInstall = safeLocalGet('kongo_pwa_installed_recorded');
+      if (!hasRecordedInstall) {
+        safeLocalSet('kongo_pwa_installed_recorded', 'true');
+        try {
+          const instalacaoRef = ref(db, 'estatisticas/instalacoesPWA');
+          runTransaction(instalacaoRef, (current) => (current || 0) + 1).catch(() => {});
+        } catch {
+          // Silencia erros offline
+        }
+      }
+    }
+
+    try {
+      window.addEventListener(
+        'appinstalled',
+        () => {
+          try {
+            safeLocalSet('kongo_pwa_installed_recorded', 'true');
+            if (!db || isOfflineNow()) return;
+            const instalacaoRef = ref(db, 'estatisticas/instalacoesPWA');
+            runTransaction(instalacaoRef, (current) => (current || 0) + 1).catch(() => {});
+          } catch {
+            // Silencia erros offline
+          }
+        },
+        { once: true }
+      );
+    } catch {
+      // Ignora browsers sem evento appinstalled
+    }
+  } catch {
+    // Silencia qualquer erro para nunca bloquear o arranque
+  }
+}
+
+/**
+ * Escuta em tempo real as estatísticas privadas para o painel de administrador com fallback offline imediato
  */
 export function subscribeToPrivateStats(
-  callback: (data: { visitas: number; instalacoes: number }) => void
+  callback: (data: { visitas: string | number; instalacoes: string | number }) => void
 ): () => void {
-  if (!db) {
-    callback({ visitas: 0, instalacoes: 0 });
+  const cachedVisitas = safeLocalGet(LOCAL_VISITAS_KEY);
+  const cachedInstalacoes = safeLocalGet(LOCAL_INSTALACOES_KEY);
+  const fallbackVisitas = cachedVisitas !== null ? Number(cachedVisitas) || 0 : 'Modo Offline';
+  const fallbackInstalacoes = cachedInstalacoes !== null ? Number(cachedInstalacoes) || 0 : 'Modo Offline';
+
+  if (!db || isOfflineNow()) {
+    try {
+      callback({ visitas: fallbackVisitas, instalacoes: fallbackInstalacoes });
+    } catch {
+      // Silencia
+    }
     return () => {};
   }
 
-  let visitas = 0;
-  let instalacoes = 0;
+  let visitas: number = cachedVisitas !== null ? Number(cachedVisitas) || 0 : 0;
+  let instalacoes: number = cachedInstalacoes !== null ? Number(cachedInstalacoes) || 0 : 0;
+  let receivedAny = false;
+
+  const fallbackTimer = setTimeout(() => {
+    if (!receivedAny) {
+      try {
+        callback({ visitas: fallbackVisitas, instalacoes: fallbackInstalacoes });
+      } catch {
+        // Silencia
+      }
+    }
+  }, 2200);
+
+  let unVisitas: (() => void) | null = null;
+  let unInstalacoes: (() => void) | null = null;
 
   try {
-    const unVisitas = onValue(
+    unVisitas = onValue(
       ref(db, 'estatisticas/visitasTotais'),
       (snapshot) => {
-        visitas = snapshot.val() || 0;
-        callback({ visitas, instalacoes });
+        try {
+          receivedAny = true;
+          clearTimeout(fallbackTimer);
+          visitas = snapshot.val() || 0;
+          safeLocalSet(LOCAL_VISITAS_KEY, String(visitas));
+          callback({ visitas, instalacoes });
+        } catch {
+          // Silencia
+        }
       },
-      () => {}
+      () => {
+        clearTimeout(fallbackTimer);
+        if (!receivedAny) {
+          try {
+            callback({ visitas: fallbackVisitas, instalacoes: fallbackInstalacoes });
+          } catch {
+            // Silencia
+          }
+        }
+      }
     );
 
-    const unInstalacoes = onValue(
+    unInstalacoes = onValue(
       ref(db, 'estatisticas/instalacoesPWA'),
       (snapshot) => {
-        instalacoes = snapshot.val() || 0;
-        callback({ visitas, instalacoes });
+        try {
+          receivedAny = true;
+          clearTimeout(fallbackTimer);
+          instalacoes = snapshot.val() || 0;
+          safeLocalSet(LOCAL_INSTALACOES_KEY, String(instalacoes));
+          callback({ visitas, instalacoes });
+        } catch {
+          // Silencia
+        }
       },
-      () => {}
+      () => {
+        clearTimeout(fallbackTimer);
+        if (!receivedAny) {
+          try {
+            callback({ visitas: fallbackVisitas, instalacoes: fallbackInstalacoes });
+          } catch {
+            // Silencia
+          }
+        }
+      }
     );
 
     return () => {
-      unVisitas();
-      unInstalacoes();
+      try {
+        clearTimeout(fallbackTimer);
+        if (unVisitas) unVisitas();
+        if (unInstalacoes) unInstalacoes();
+      } catch {
+        // Silencia
+      }
     };
   } catch {
+    clearTimeout(fallbackTimer);
+    try {
+      callback({ visitas: fallbackVisitas, instalacoes: fallbackInstalacoes });
+    } catch {
+      // Silencia
+    }
     return () => {};
   }
 }

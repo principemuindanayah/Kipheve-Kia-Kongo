@@ -45,21 +45,21 @@ body[data-fase-kongo="noturna"] {
 }
 
 body.light-mode {
-    --bg-color: #FDFBF7;
-    --text-gold: #8C6D1F;
-    --sub-gold: #594311;
-    --glow-intensity: 0.2;
-    --gold-primary: #8C6D1F;
-    --gold-secondary: #594311;
-    --text-mins: #6E5B37;
-    --line-color: #D6C4A1;
-    --date-color: #4A3B18;
-    --credit-color: #8A7952;
+    --bg-color: #F6F1E3;
+    --text-gold: #8A6508;
+    --sub-gold: #6E4F05;
+    --glow-intensity: 0.08;
+    --gold-primary: #8A6508;
+    --gold-secondary: #6E4F05;
+    --text-mins: #4A3E22;
+    --line-color: #C9B98E;
+    --date-color: #1A1508;
+    --credit-color: #5E5132;
 }
 
 body {
     background-color: var(--bg-color);
-    color: var(--gold-primary);
+    color: var(--text-gold);
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     display: flex;
     flex-direction: column;
@@ -77,11 +77,14 @@ body {
     user-select: none;
 }
 
-h1 {
+h1, .titulo-topo {
     font-size: 18px;
-    color: var(--gold-secondary);
-    margin-bottom: 8px;
+    font-weight: 700;
+    color: var(--text-gold);
+    margin-top: 0;
+    margin-bottom: 14px;
     letter-spacing: 2px;
+    transition: color 1.5s ease;
 }
 
 #hourDisplay {
@@ -90,11 +93,12 @@ h1 {
     margin: 16px 0;
     line-height: 1.25;
     white-space: pre-line;
+    color: var(--text-gold);
 }
 
 #minDisplay {
     font-size: 16px;
-    color: var(--text-mins);
+    color: var(--text-gold);
     margin-bottom: 16px;
 }
 
@@ -106,7 +110,7 @@ h1 {
 
 #dateDisplay {
     font-size: 15px;
-    color: var(--date-color);
+    color: var(--text-gold);
     margin-bottom: 6px;
     letter-spacing: 1px;
     white-space: pre-line;
@@ -114,23 +118,31 @@ h1 {
 
 .sub-hora {
     font-size: 19px;
-    color: #C5A059;
+    color: var(--text-gold);
     font-weight: 600;
     letter-spacing: 1.5px;
-    margin-top: -8px;
-    margin-bottom: 14px;
+    margin-top: 2px;
+    margin-bottom: 10px;
     text-transform: capitalize;
-    text-shadow: 0 0 12px rgba(197, 160, 89, 0.35);
+    text-shadow: 0 0 calc(14px * var(--glow-intensity)) var(--text-gold);
+    transition: color 1.5s ease, text-shadow 1.5s ease;
+    pointer-events: none;
+}
+
+body.light-mode .sub-hora {
+    text-shadow: none;
 }
 
 .weekday-display {
     font-size: 15px;
-    color: var(--gold-secondary);
+    color: var(--text-gold);
     font-weight: 700;
     letter-spacing: 1.5px;
     text-transform: lowercase;
     margin-bottom: 16px;
-    text-shadow: 0 0 10px rgba(212, 175, 55, 0.35);
+    text-shadow: 0 0 calc(12px * var(--glow-intensity)) var(--text-gold);
+    transition: color 1.5s ease, text-shadow 1.5s ease;
+    pointer-events: none;
 }
 
 .hora-destaque {
@@ -141,12 +153,19 @@ h1 {
     color: var(--text-gold);
     text-shadow: 0 0 calc(22px * var(--glow-intensity)) var(--text-gold);
     transition: text-shadow 1.5s ease, color 1.5s ease, transform 0.3s ease;
+    pointer-events: none;
+}
+
+body.light-mode .hora-destaque {
+    text-shadow: none;
 }
 
 .tempo-detalhe {
     font-size: 14px;
-    color: var(--text-mins);
-    margin-bottom: 22px;
+    color: var(--text-gold);
+    margin-bottom: 4px;
+    transition: color 1.5s ease;
+    pointer-events: none;
 }
 
 .linha-divisorias {
@@ -154,50 +173,95 @@ h1 {
     border-top: 1px dashed var(--line-color);
     width: 70%;
     margin: 18px auto;
+    pointer-events: none;
 }
 
 .info-astro {
     font-size: 13px;
     letter-spacing: 1px;
-    color: var(--date-color);
+    color: var(--text-gold);
+    font-weight: 600;
     margin-bottom: 6px;
+    transition: color 1.5s ease;
+    pointer-events: none;
 }
 
 .jornada-texto {
     font-size: 15px;
     font-weight: bold;
     letter-spacing: 1.2px;
-    margin-bottom: 10px;
-    color: var(--gold-primary);
-    text-shadow: 0 0 10px rgba(212, 175, 55, 0.3);
+    margin-bottom: 6px;
+    color: var(--text-gold);
+    text-shadow: 0 0 calc(12px * var(--glow-intensity)) var(--text-gold);
+    transition: color 1.5s ease, text-shadow 1.5s ease;
+    pointer-events: none;
+}
+
+body.light-mode .jornada-texto {
+    text-shadow: none;
+}
+
+.jornada-numero {
+    font-size: 15px;
+    color: var(--text-gold);
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    margin: 4px 0 6px;
+    text-transform: uppercase;
+    transition: color 1.5s ease;
+    pointer-events: none;
 }
 
 .dia-semana {
     font-size: 16px;
-    color: #E06C75;
+    color: var(--text-gold);
     font-weight: bold;
     letter-spacing: 1.5px;
     text-transform: lowercase;
-    margin-bottom: 20px;
-    text-shadow: 0 0 10px rgba(224, 108, 117, 0.35);
+    margin-bottom: 4px;
+    text-shadow: 0 0 calc(12px * var(--glow-intensity)) var(--text-gold);
+    transition: color 1.5s ease, text-shadow 1.5s ease;
+    pointer-events: none;
+}
+
+body.light-mode .dia-semana {
+    color: var(--text-gold);
+    text-shadow: none;
+}
+
+.gregorian-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-gold);
+    margin-bottom: 4px;
+    transition: color 1.5s ease;
+    pointer-events: none;
 }
 
 #txtRelogioGregoriano, #gregorianDisplay {
     font-size: 12px;
-    color: var(--text-mins);
+    color: var(--text-gold);
     margin-bottom: 20px;
     white-space: pre-line;
+    transition: color 1.5s ease;
+    pointer-events: none;
 }
 
 .rodape-credito {
     margin-top: 26px;
     font-size: 10px;
-    color: var(--credit-color);
+    color: var(--text-gold);
     line-height: 1.45;
     text-align: center;
+    transition: color 1.5s ease;
+    pointer-events: none;
 }
 
 button {
+    position: relative;
+    z-index: 20;
     background-color: var(--gold-secondary);
     color: #050505;
     border: none;
@@ -209,6 +273,8 @@ button {
     margin: 4px;
     box-shadow: 0 4px 6px rgba(0,0,0,0.3);
     transition: opacity 0.2s, transform 0.15s ease;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
 }
 
 button:active {
@@ -226,6 +292,7 @@ button:active {
     margin-bottom: 8px;
     line-height: 1.5;
     text-align: center;
+    pointer-events: none;
 }
 
 @keyframes fadeSoft {
@@ -280,6 +347,15 @@ button:active {
    MODO STANDBY (CARREGAMENTO / EXIBIÇÃO EM PAISAGEM)
    ========================================================================== */
 .standby-container {
+    --bg-color: #050505;
+    --text-gold: #D4AF37;
+    --sub-gold: #C5A059;
+    --gold-primary: #D4AF37;
+    --gold-secondary: #C5A059;
+    --text-mins: #DFBE91;
+    --line-color: #4A3B18;
+    --date-color: #FFF1C2;
+    --credit-color: #8A784E;
     position: fixed;
     inset: 0;
     background-color: #000000;
@@ -365,6 +441,7 @@ button:active {
     letter-spacing: 1px;
     color: var(--gold-primary);
     margin-bottom: 16px;
+    pointer-events: none;
 }
 
 .standby-bolt {
@@ -372,15 +449,20 @@ button:active {
     color: var(--gold-secondary);
     font-size: 16px;
     animation: chargingBoltPulse 1.8s infinite ease-in-out;
+    pointer-events: none;
 }
 
 .standby-switch-bar {
+    position: relative;
+    z-index: 20;
     display: flex;
     gap: 8px;
     margin-top: 16px;
 }
 
 .standby-tab-btn {
+    position: relative;
+    z-index: 20;
     background: transparent;
     border: 1px solid var(--line-color);
     color: var(--text-mins);
@@ -391,6 +473,8 @@ button:active {
     box-shadow: none;
     margin: 0;
     transition: all 0.2s ease;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
 }
 
 .standby-tab-btn.active {
@@ -404,6 +488,7 @@ button:active {
     position: absolute;
     top: 14px;
     right: 14px;
+    z-index: 30;
     background: rgba(255, 255, 255, 0.05);
     border: 1px solid rgba(212, 175, 55, 0.3);
     color: var(--text-mins);
@@ -419,6 +504,8 @@ button:active {
     box-shadow: none;
     font-size: 16px;
     transition: background 0.2s, color 0.2s;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
 }
 
 .standby-close-btn:hover {
@@ -485,6 +572,7 @@ button:active {
     right: 0;
     height: 1px;
     background: linear-gradient(90deg, transparent, var(--gold-primary), transparent);
+    pointer-events: none;
 }
 
 /* ==========================================================================
@@ -549,6 +637,8 @@ button:active {
 }
 
 .popup-botao-ngueta {
+    position: relative;
+    z-index: 20;
     background: linear-gradient(135deg, #FFD700 0%, #D4AF37 50%, #AA820A 100%);
     color: #050505;
     border: none;
@@ -564,6 +654,8 @@ button:active {
     width: 100%;
     margin-top: 6px;
     box-sizing: border-box;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
 }
 
 .popup-botao-ngueta:hover {
@@ -581,6 +673,8 @@ button:active {
    GRELHA SIMÉTRICA DE BOTÕES PRINCIPAIS (3 LINHAS x 2 COLUNAS)
    ========================================================================== */
 .buttons-grid {
+    position: relative;
+    z-index: 20;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
@@ -592,6 +686,8 @@ button:active {
 }
 
 .buttons-grid button {
+    position: relative;
+    z-index: 20;
     background-color: #D4AF37;
     color: #050505;
     border: none;
@@ -610,6 +706,8 @@ button:active {
     box-shadow: 0 4px 6px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
     transition: opacity 0.2s ease, transform 0.15s ease, filter 0.15s ease;
     cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
 }
 
 .buttons-grid button:hover {
@@ -622,8 +720,54 @@ button:active {
 }
 
 body.light-mode .widget-modal-content {
-    background: radial-gradient(circle at top, #FFFDF8 0%, #F4ECE0 100%);
-    box-shadow: 0 20px 50px rgba(45, 34, 10, 0.22);
+    background: radial-gradient(circle at top, #FAF7F0 0%, #EFE8D6 100%);
+    border-color: #8A6508;
+    box-shadow: 0 20px 50px rgba(26, 21, 8, 0.25);
+}
+
+body.light-mode .widget-preview-card {
+    background: #FAF7F0;
+    border-color: rgba(138, 101, 8, 0.35);
+    box-shadow: 0 10px 25px rgba(26, 21, 8, 0.12);
+}
+
+body.light-mode #popupAlerta3D {
+    background: linear-gradient(145deg, #FAF7F0, #EDE4CE);
+    border-color: #8A6508;
+    box-shadow: 0 15px 35px rgba(26, 21, 8, 0.25), 0 0 18px rgba(138, 101, 8, 0.25);
+}
+
+body.light-mode .standby-close-btn {
+    background: rgba(26, 21, 8, 0.06);
+    border-color: rgba(138, 101, 8, 0.35);
+    color: #1A1508;
+}
+
+body.light-mode .standby-tab-btn.active {
+    background: #D4AF37;
+    color: #050505;
+    border-color: #8A6508;
+}
+
+body.light-mode .calendar-day-cell.is-today {
+    border: 2px solid #8A6508;
+    background: rgba(138, 101, 8, 0.14);
+    box-shadow: 0 0 8px rgba(138, 101, 8, 0.2);
+}
+
+body.light-mode .calendar-day-cell.is-selected {
+    background: #8A6508;
+    color: #FAF7F0;
+    border-color: #6E4F05;
+}
+
+body.light-mode .calendar-day-cell.is-selected .calendar-day-greg {
+    color: #FAF7F0;
+}
+
+body.light-mode .calendar-annual-row.is-current {
+    border: 1.5px solid #8A6508;
+    background: rgba(138, 101, 8, 0.14);
 }
 
 /* ==========================================================================
@@ -650,6 +794,8 @@ body.light-mode .widget-modal-content {
 }
 
 .calendar-tabs-row {
+    position: relative;
+    z-index: 20;
     display: flex;
     gap: 8px;
     justify-content: center;
@@ -658,6 +804,8 @@ body.light-mode .widget-modal-content {
 }
 
 .calendar-nav-bar {
+    position: relative;
+    z-index: 20;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -670,6 +818,8 @@ body.light-mode .widget-modal-content {
 }
 
 .calendar-nav-btn {
+    position: relative;
+    z-index: 20;
     background: rgba(212, 175, 55, 0.16);
     color: var(--gold-primary);
     border: 1px solid rgba(212, 175, 55, 0.35);
@@ -685,6 +835,8 @@ body.light-mode .widget-modal-content {
     align-items: center;
     justify-content: center;
     box-shadow: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
 }
 
 .calendar-nav-btn:hover {
@@ -695,6 +847,7 @@ body.light-mode .widget-modal-content {
     flex: 1;
     min-width: 0;
     text-align: center;
+    pointer-events: none;
 }
 
 .calendar-nav-lua {
@@ -719,6 +872,8 @@ body.light-mode .widget-modal-content {
 }
 
 .calendar-today-btn {
+    position: relative;
+    z-index: 20;
     background: transparent;
     border: 1px solid var(--gold-secondary);
     color: var(--gold-primary);
@@ -728,6 +883,8 @@ body.light-mode .widget-modal-content {
     font-weight: 700;
     margin: 0;
     box-shadow: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
 }
 
 .calendar-weekdays-grid {
@@ -735,6 +892,7 @@ body.light-mode .widget-modal-content {
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 5px;
     margin-bottom: 6px;
+    pointer-events: none;
 }
 
 .calendar-weekday-head {
@@ -758,6 +916,8 @@ body.light-mode .widget-modal-content {
 }
 
 .calendar-days-grid {
+    position: relative;
+    z-index: 20;
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 5px;
@@ -768,9 +928,12 @@ body.light-mode .widget-modal-content {
     min-height: 46px;
     border-radius: 10px;
     background: rgba(212, 175, 55, 0.02);
+    pointer-events: none;
 }
 
 .calendar-day-cell {
+    position: relative;
+    z-index: 20;
     background: rgba(212, 175, 55, 0.06);
     border: 1px solid rgba(212, 175, 55, 0.18);
     border-radius: 10px;
@@ -787,6 +950,8 @@ body.light-mode .widget-modal-content {
     cursor: pointer;
     font-variant-numeric: tabular-nums;
     transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
 }
 
 .calendar-day-cell:hover {
@@ -875,6 +1040,8 @@ body.light-mode .widget-modal-content {
 }
 
 .calendar-annual-list {
+    position: relative;
+    z-index: 20;
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -884,6 +1051,8 @@ body.light-mode .widget-modal-content {
 }
 
 .calendar-annual-row {
+    position: relative;
+    z-index: 20;
     background: rgba(212, 175, 55, 0.06);
     border: 1px solid rgba(212, 175, 55, 0.2);
     border-radius: 10px;
@@ -899,6 +1068,8 @@ body.light-mode .widget-modal-content {
     box-shadow: none;
     text-align: left;
     font-variant-numeric: tabular-nums;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
 }
 
 .calendar-annual-row:hover {

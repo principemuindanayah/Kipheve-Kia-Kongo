@@ -7,69 +7,126 @@ import { CalendarModal } from './CalendarModal';
 
 export { obterLuaKongo };
 
-// Temas Dinâmicos Diurnos e Noturnos (Adaptação Cósmica):
-// Horas Diurnas (1ª a 6ª hora): tons iluminados (fundo basalto aquecido #0c0a00 e dourado vibrante #FFD700)
-// Horas Noturnas (7ª a 12ª hora e 0ª hora): recolhimento cósmico (fundo basalto profundo #050505 e ouro místico #D4AF37)
-function applyCosmicTheme(hourNumber: number, isDark: boolean) {
-  if (typeof document === 'undefined') return;
-  const root = document.documentElement;
-  const body = document.body;
+export type TemaOverride = 'claro' | 'escuro' | null;
 
-  if (!isDark) {
-    body.classList.add('light-mode');
-    root.removeAttribute('data-fase-kongo');
-    body.removeAttribute('data-fase-kongo');
-    root.style.setProperty('--bg-color', '#FDFBF7');
-    root.style.setProperty('--text-gold', '#8C6D1F');
-    root.style.setProperty('--sub-gold', '#594311');
-    root.style.setProperty('--glow-intensity', '0.2');
-    root.style.setProperty('--gold-primary', '#8C6D1F');
-    root.style.setProperty('--gold-secondary', '#594311');
-    root.style.setProperty('--text-mins', '#6E5B37');
-    root.style.setProperty('--line-color', '#D6C4A1');
-    root.style.setProperty('--date-color', '#4A3B18');
-    root.style.setProperty('--credit-color', '#8A7952');
-    return;
+declare global {
+  interface Window {
+    modoTemaOverride?: TemaOverride;
   }
+}
 
-  body.classList.remove('light-mode');
+const THEME_STORAGE_KEY = 'kongo_tema_override';
 
-  // Regra temporal cósmica tradicional
-  const isDiurna = hourNumber >= 1 && hourNumber <= 6;
+function safeReadThemeOverride(): TemaOverride {
+  try {
+    if (typeof window === 'undefined' || typeof localStorage === 'undefined') return null;
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'claro' || saved === 'escuro') return saved;
+    return null;
+  } catch {
+    return null;
+  }
+}
 
-  if (isDiurna) {
-    root.setAttribute('data-fase-kongo', 'diurna');
-    body.setAttribute('data-fase-kongo', 'diurna');
-    root.style.setProperty('--bg-color', '#0c0a00');
-    root.style.setProperty('--text-gold', '#FFD700');
-    root.style.setProperty('--sub-gold', '#FFE57F');
-    root.style.setProperty('--glow-intensity', '0.55');
-    root.style.setProperty('--gold-primary', '#FFD700');
-    root.style.setProperty('--gold-secondary', '#FFE57F');
-    root.style.setProperty('--text-mins', '#FFE082');
-    root.style.setProperty('--line-color', '#7A6218');
-    root.style.setProperty('--date-color', '#FFF8DC');
-    root.style.setProperty('--credit-color', '#9E8645');
-  } else {
-    root.setAttribute('data-fase-kongo', 'noturna');
-    body.setAttribute('data-fase-kongo', 'noturna');
-    root.style.setProperty('--bg-color', '#050505');
-    root.style.setProperty('--text-gold', '#D4AF37');
-    root.style.setProperty('--sub-gold', '#C5A059');
-    root.style.setProperty('--glow-intensity', '0.35');
-    root.style.setProperty('--gold-primary', '#D4AF37');
-    root.style.setProperty('--gold-secondary', '#C5A059');
-    root.style.setProperty('--text-mins', '#DFBE91');
-    root.style.setProperty('--line-color', '#4A3B18');
-    root.style.setProperty('--date-color', '#FFF1C2');
-    root.style.setProperty('--credit-color', '#8A784E');
+function safeSaveThemeOverride(val: TemaOverride): void {
+  try {
+    if (typeof window === 'undefined' || typeof localStorage === 'undefined') return;
+    if (val === 'claro' || val === 'escuro') {
+      localStorage.setItem(THEME_STORAGE_KEY, val);
+    } else {
+      localStorage.removeItem(THEME_STORAGE_KEY);
+    }
+  } catch {
+    // Silencia bloqueios de localStorage (ex: navegação privada no iOS)
+  }
+}
+
+// Temas Dinâmicos Diurnos, Noturnos e Manuais (Adaptação Cósmica):
+// Modo Claro ('claro'): pergaminho marfim #F6F1E3 com dourado profundo #8A6508 e contraste #1A1508
+// Modo Escuro ('escuro'): basalto profundo #050505 e ouro imperial #D4AF37
+// Automático (null): Horas Diurnas (1ª a 6ª hora) #0c0a00/#FFD700 vs Horas Noturnas (7ª a 12ª e 0ª) #050505/#D4AF37
+function applyCosmicTheme(hourNumber: number, override: TemaOverride) {
+  try {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    const body = document.body;
+    if (!root || !body) return;
+
+    if (override === 'claro') {
+      body.classList.add('light-mode');
+      root.setAttribute('data-fase-kongo', 'claro');
+      body.setAttribute('data-fase-kongo', 'claro');
+      root.style.setProperty('--bg-color', '#F6F1E3');
+      root.style.setProperty('--text-gold', '#8A6508');
+      root.style.setProperty('--sub-gold', '#6E4F05');
+      root.style.setProperty('--glow-intensity', '0.08');
+      root.style.setProperty('--gold-primary', '#8A6508');
+      root.style.setProperty('--gold-secondary', '#6E4F05');
+      root.style.setProperty('--text-mins', '#4A3E22');
+      root.style.setProperty('--line-color', '#C9B98E');
+      root.style.setProperty('--date-color', '#1A1508');
+      root.style.setProperty('--credit-color', '#5E5132');
+      return;
+    }
+
+    body.classList.remove('light-mode');
+
+    if (override === 'escuro') {
+      root.setAttribute('data-fase-kongo', 'escuro');
+      body.setAttribute('data-fase-kongo', 'escuro');
+      root.style.setProperty('--bg-color', '#050505');
+      root.style.setProperty('--text-gold', '#D4AF37');
+      root.style.setProperty('--sub-gold', '#C5A059');
+      root.style.setProperty('--glow-intensity', '0.35');
+      root.style.setProperty('--gold-primary', '#D4AF37');
+      root.style.setProperty('--gold-secondary', '#C5A059');
+      root.style.setProperty('--text-mins', '#DFBE91');
+      root.style.setProperty('--line-color', '#4A3B18');
+      root.style.setProperty('--date-color', '#FFF1C2');
+      root.style.setProperty('--credit-color', '#8A784E');
+      return;
+    }
+
+    // Regra temporal cósmica automática (apenas quando modoTemaOverride === null)
+    const isDiurna = hourNumber >= 1 && hourNumber <= 6;
+
+    if (isDiurna) {
+      root.setAttribute('data-fase-kongo', 'diurna');
+      body.setAttribute('data-fase-kongo', 'diurna');
+      root.style.setProperty('--bg-color', '#0c0a00');
+      root.style.setProperty('--text-gold', '#FFD700');
+      root.style.setProperty('--sub-gold', '#FFE57F');
+      root.style.setProperty('--glow-intensity', '0.55');
+      root.style.setProperty('--gold-primary', '#FFD700');
+      root.style.setProperty('--gold-secondary', '#FFE57F');
+      root.style.setProperty('--text-mins', '#FFE082');
+      root.style.setProperty('--line-color', '#7A6218');
+      root.style.setProperty('--date-color', '#FFF8DC');
+      root.style.setProperty('--credit-color', '#9E8645');
+    } else {
+      root.setAttribute('data-fase-kongo', 'noturna');
+      body.setAttribute('data-fase-kongo', 'noturna');
+      root.style.setProperty('--bg-color', '#050505');
+      root.style.setProperty('--text-gold', '#D4AF37');
+      root.style.setProperty('--sub-gold', '#C5A059');
+      root.style.setProperty('--glow-intensity', '0.35');
+      root.style.setProperty('--gold-primary', '#D4AF37');
+      root.style.setProperty('--gold-secondary', '#C5A059');
+      root.style.setProperty('--text-mins', '#DFBE91');
+      root.style.setProperty('--line-color', '#4A3B18');
+      root.style.setProperty('--date-color', '#FFF1C2');
+      root.style.setProperty('--credit-color', '#8A784E');
+    }
+  } catch {
+    // Nunca propaga falha de estilo
   }
 }
 
 export default function App() {
   const [alertaKongoTexto, setAlertaKongoTexto] = useState<string | null>(null);
   const [ntuData, setNtuData] = useState(() => calculateNtu());
-  const [isDarkMode, setIsDarkMode] = useState(true);
+  const [modoTemaOverride, setModoTemaOverride] = useState<TemaOverride>(() => safeReadThemeOverride());
+  const modoTemaOverrideRef = useRef<TemaOverride>(modoTemaOverride);
 
   // Função Global de Mensagens / Caixa de Diálogo Flutuante 3D (#popupAlerta3D)
   function mostrarAlertaKongo(mensagem: string) {
@@ -139,23 +196,35 @@ export default function App() {
     initAudioOnUserInteraction();
   }, []);
 
-  // Aplica o tema cósmico dinâmico (horas diurnas 1-6h vs horas noturnas 7-12h e 0h)
+  // Aplica o tema conforme escolha manual ou adaptação cósmica automática
   useEffect(() => {
-    applyCosmicTheme(ntuData.hourNumber, isDarkMode);
-  }, [isDarkMode, ntuData.hourNumber]);
+    modoTemaOverrideRef.current = modoTemaOverride;
+    window.modoTemaOverride = modoTemaOverride;
+    applyCosmicTheme(ntuData.hourNumber, modoTemaOverride);
+  }, [modoTemaOverride, ntuData.hourNumber]);
 
   // Sensor de Rotação (Landscape) e Giroscópio (Movimento de Inclinação 3D)
   useEffect(() => {
-    // 1. Deteção de Orientação Paisagem (Landscape) para acionar StandBy automático
+    // 1. Deteção de Orientação Paisagem (Landscape) para acionar StandBy automático na transição retrato -> paisagem
+    let wasLandscape = window.innerWidth > window.innerHeight;
     const checkOrientation = () => {
-      const isLandscapeMode = window.innerWidth > window.innerHeight;
-      if (isLandscapeMode && autoLandscapeStandby) {
-        setIsStandbyActive(true);
+      try {
+        const isLandscapeMode = window.innerWidth > window.innerHeight;
+        if (isLandscapeMode && !wasLandscape && autoLandscapeStandby) {
+          setIsStandbyActive(true);
+        }
+        wasLandscape = isLandscapeMode;
+      } catch {
+        // Silencia
       }
     };
 
-    window.addEventListener('resize', checkOrientation);
-    window.addEventListener('orientationchange', checkOrientation);
+    try {
+      window.addEventListener('resize', checkOrientation);
+      window.addEventListener('orientationchange', checkOrientation);
+    } catch {
+      // Silencia
+    }
 
     // 2. Sensor de Movimento / Giroscópio (DeviceOrientation) com filtro contra jitter
     let lastTiltX = 0;
@@ -163,54 +232,77 @@ export default function App() {
     let rAFId: number | null = null;
 
     const handleOrientationMotion = (e: DeviceOrientationEvent) => {
-      if (e.beta !== null && e.gamma !== null) {
-        // Normaliza ângulo com base na postura padrão de segurar o dispositivo (~45°)
-        const rawTargetX = -Math.max(-10, Math.min(10, (e.beta - 45) * 0.2));
-        const rawTargetY = Math.max(-10, Math.min(10, e.gamma * 0.2));
+      try {
+        if (e.beta !== null && e.gamma !== null) {
+          const rawTargetX = -Math.max(-10, Math.min(10, (e.beta - 45) * 0.2));
+          const rawTargetY = Math.max(-10, Math.min(10, e.gamma * 0.2));
 
-        // Filtro deadband contra micro-trepidações/jitter do sensor de rotação
-        const deltaX = Math.abs(rawTargetX - lastTiltX);
-        const deltaY = Math.abs(rawTargetY - lastTiltY);
+          const deltaX = Math.abs(rawTargetX - lastTiltX);
+          const deltaY = Math.abs(rawTargetY - lastTiltY);
 
-        if (deltaX > 0.2 || deltaY > 0.2) {
-          if (rAFId !== null) cancelAnimationFrame(rAFId);
-          rAFId = requestAnimationFrame(() => {
-            lastTiltX = rawTargetX;
-            lastTiltY = rawTargetY;
-            setTilt({ x: rawTargetX, y: rawTargetY });
-          });
+          if (deltaX > 0.2 || deltaY > 0.2) {
+            if (rAFId !== null) cancelAnimationFrame(rAFId);
+            rAFId = requestAnimationFrame(() => {
+              lastTiltX = rawTargetX;
+              lastTiltY = rawTargetY;
+              setTilt({ x: rawTargetX, y: rawTargetY });
+            });
+          }
         }
+      } catch {
+        // Silencia restrições de sensor no iOS/Desktop
       }
     };
 
-    if (typeof window !== 'undefined' && 'DeviceOrientationEvent' in window) {
-      window.addEventListener('deviceorientation', handleOrientationMotion);
+    try {
+      if (typeof window !== 'undefined' && 'DeviceOrientationEvent' in window) {
+        window.addEventListener('deviceorientation', handleOrientationMotion);
+      }
+    } catch {
+      // Silencia
     }
 
     return () => {
-      window.removeEventListener('resize', checkOrientation);
-      window.removeEventListener('orientationchange', checkOrientation);
-      window.removeEventListener('deviceorientation', handleOrientationMotion);
-      if (rAFId !== null) cancelAnimationFrame(rAFId);
+      try {
+        window.removeEventListener('resize', checkOrientation);
+        window.removeEventListener('orientationchange', checkOrientation);
+        window.removeEventListener('deviceorientation', handleOrientationMotion);
+        if (rAFId !== null) cancelAnimationFrame(rAFId);
+      } catch {
+        // Silencia
+      }
     };
   }, [autoLandscapeStandby]);
 
-  // Deteção da Bateria para o Modo StandBy
+  // Deteção da Bateria para o Modo StandBy (com proteção para iOS/Safari que não expõe getBattery)
   useEffect(() => {
-    const nav = navigator as unknown as {
-      getBattery?: () => Promise<{
-        charging: boolean;
-        level: number;
-        addEventListener: (type: string, listener: () => void) => void;
-      }>;
-    };
-    if (nav.getBattery) {
-      nav.getBattery().then(bat => {
-        setIsCharging(bat.charging);
-        setBatteryLevel(bat.level);
-        bat.addEventListener('chargingchange', () => setIsCharging(bat.charging));
-        bat.addEventListener('levelchange', () => setBatteryLevel(bat.level));
-      }).catch(() => {});
+    try {
+      const nav = navigator as unknown as {
+        getBattery?: () => Promise<{
+          charging: boolean;
+          level: number;
+          addEventListener: (type: string, listener: () => void) => void;
+        }>;
+      };
+      if (nav && typeof nav.getBattery === 'function') {
+        nav
+          .getBattery()
+          .then((bat) => {
+            try {
+              setIsCharging(bat.charging);
+              setBatteryLevel(bat.level);
+              if (typeof bat.addEventListener === 'function') {
+                bat.addEventListener('chargingchange', () => setIsCharging(bat.charging));
+                bat.addEventListener('levelchange', () => setBatteryLevel(bat.level));
+              }
+            } catch {
+              // Silencia
+            }
+          })
+          .catch(() => {});
+      }
+    } catch {
+      // Silencia em navegadores sem Battery Status API (ex: Safari/iOS)
     }
   }, []);
 
@@ -220,31 +312,39 @@ export default function App() {
 
     // Apresenta hora, data NTU e ciclo dos dias da semana na caixa de diálogo flutuante 3D
     const timer = setTimeout(() => {
-      const msg = `Relógio Kongo • Sabedoria Ancestral\n\nHora NTU: ${currentNtu.horaNtu}\nData NTU: ${currentNtu.dataNtu}\nCiclo Semanal: ${currentNtu.diaSemanaUpper}\n\nBaseado no conhecimento do N'tothila TadiDiambuisu Evô TadiDiantedimisi\nDesenvolvido por Príncipe Muinda Na'Yah com ajuda da OpenAi é do Gemini`;
+      try {
+        const msg = `Relógio Kongo • Sabedoria Ancestral\n\nHora NTU: ${currentNtu.horaNtu}\nData NTU: ${currentNtu.dataNtu}\nCiclo Semanal: ${currentNtu.diaSemanaUpper}\n\nBaseado no conhecimento do N'tothila TadiDiambuisu Evô TadiDiantedimisi\nDesenvolvido por Príncipe Muinda Na'Yah com ajuda da OpenAi é do Gemini`;
 
-      mostrarAlertaKongo(msg);
+        mostrarAlertaKongo(msg);
 
-      // Notificação nativa do sistema / Android (Notification API)
-      if (typeof window !== 'undefined' && 'Notification' in window) {
-        if (Notification.permission === 'granted') {
-          try {
-            new Notification("Relógio Kongo • Tempo NTU", {
-              body: `${currentNtu.horaNtu}\n${currentNtu.dataNtu}\n${currentNtu.diaSemanaUpper}`,
-              icon: './icon.png'
-            });
-          } catch {}
-        } else if (Notification.permission !== 'denied') {
-          Notification.requestPermission().then(permission => {
-            if (permission === 'granted') {
-              try {
-                new Notification("Relógio Kongo • Tempo NTU", {
-                  body: `${currentNtu.horaNtu}\n${currentNtu.dataNtu}\n${currentNtu.diaSemanaUpper}`,
-                  icon: './icon.png'
-                });
-              } catch {}
+        // Notificação nativa do sistema / Android / Safari PWA (com proteção para APIs legadas/bloqueadas)
+        if (typeof window !== 'undefined' && 'Notification' in window && typeof Notification !== 'undefined') {
+          const sendLocalNotification = () => {
+            try {
+              new Notification("Relógio Kongo • Tempo NTU", {
+                body: `${currentNtu.horaNtu}\n${currentNtu.dataNtu}\n${currentNtu.diaSemanaUpper}`,
+                icon: './icon.png'
+              });
+            } catch {
+              // Silencia em iOS/browsers onde construtor Notification requer ServiceWorkerRegistration
             }
-          }).catch(() => {});
+          };
+
+          if (Notification.permission === 'granted') {
+            sendLocalNotification();
+          } else if (Notification.permission !== 'denied' && typeof Notification.requestPermission === 'function') {
+            const permResult = Notification.requestPermission((permission) => {
+              if (permission === 'granted') sendLocalNotification();
+            });
+            if (permResult && typeof permResult.then === 'function') {
+              permResult.then((permission) => {
+                if (permission === 'granted') sendLocalNotification();
+              }).catch(() => {});
+            }
+          }
         }
+      } catch {
+        // Silencia erros de notificação sem afetar a UI
       }
     }, 300);
 
@@ -260,8 +360,10 @@ export default function App() {
       const ntu = calculateNtu(now);
       setNtuData(ntu);
 
-      // Adaptação Cósmica Dinâmica (regras temporais diurnas e noturnas)
-      applyCosmicTheme(ntu.hourNumber, isDarkMode);
+      // Adaptação Cósmica Automática apenas quando modoTemaOverride === null
+      if (modoTemaOverrideRef.current === null) {
+        applyCosmicTheme(ntu.hourNumber, null);
+      }
 
       // Detetor de Transição de Hora N'TU (comparando ciclo de 0 a 12 com a hora anterior registada)
       if (lastNtuHour !== -1 && ntu.hourNumber !== lastNtuHour) {
@@ -372,26 +474,58 @@ export default function App() {
   }, []);
 
   function toggleTheme() {
-    setIsDarkMode(prev => {
-      const next = !prev;
+    try {
+      const next: TemaOverride = modoTemaOverrideRef.current === 'claro' ? 'escuro' : 'claro';
+      modoTemaOverrideRef.current = next;
+      window.modoTemaOverride = next;
+      safeSaveThemeOverride(next);
+      setModoTemaOverride(next);
       applyCosmicTheme(ntuData.hourNumber, next);
-      return next;
-    });
+    } catch {
+      // Silencia erros de armazenamento/DOM sem travar o botão
+    }
   }
 
+  function resetThemeToAuto() {
+    try {
+      modoTemaOverrideRef.current = null;
+      window.modoTemaOverride = null;
+      safeSaveThemeOverride(null);
+      setModoTemaOverride(null);
+      applyCosmicTheme(ntuData.hourNumber, null);
+    } catch {
+      // Silencia erros sem travar
+    }
+  }
 
   function closeApp() {
-    const nav = window.navigator as unknown as { app?: { exitApp?: () => void } };
-    if (nav.app && typeof nav.app.exitApp === 'function') {
-      nav.app.exitApp();
-    } else {
-      window.close();
-      setTimeout(() => {
-        if (!document.hidden) {
-          window.location.href = "about:blank";
-        }
-      }, 150);
+    try {
+      const nav = window.navigator as unknown as { app?: { exitApp?: () => void } };
+      if (nav && nav.app && typeof nav.app.exitApp === 'function') {
+        nav.app.exitApp();
+        return;
+      }
+    } catch {
+      // Silencia
     }
+
+    try {
+      window.close();
+    } catch {
+      // Silencia bloqueio de window.close() em iOS/Desktop
+    }
+
+    setTimeout(() => {
+      try {
+        if (!document.hidden) {
+          mostrarAlertaKongo(
+            "Para sair do Relógio Kongo neste dispositivo, feche a janela ou utilize o gesto/botão inicial do sistema."
+          );
+        }
+      } catch {
+        // Silencia
+      }
+    }, 180);
   }
 
   // Cálculos para os mostradores
@@ -407,8 +541,12 @@ export default function App() {
 
   // Adicionar widget / atalho ao ecrã inicial
   function handleAddWidget() {
-    setWidgetInstalledToast(true);
-    setTimeout(() => setWidgetInstalledToast(false), 4000);
+    try {
+      setWidgetInstalledToast(true);
+      setTimeout(() => setWidgetInstalledToast(false), 4000);
+    } catch {
+      // Silencia
+    }
   }
 
   return (
@@ -417,15 +555,13 @@ export default function App() {
       <GoldenDustCanvas />
 
       <div
-        className="gyro-interactive"
         style={{
-          transform: `perspective(800px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`,
           width: '100%',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           position: 'relative',
-          zIndex: 1
+          zIndex: 10
         }}
       >
         <h1
@@ -435,78 +571,111 @@ export default function App() {
             e.stopPropagation();
             handleTitleClick();
           }}
-          style={{ cursor: 'pointer', userSelect: 'none' }}
+          style={{
+            cursor: 'pointer',
+            userSelect: 'none',
+            position: 'relative',
+            zIndex: 25,
+            touchAction: 'manipulation',
+            WebkitTapHighlightColor: 'transparent',
+            padding: '4px 10px'
+          }}
           title="Toque 3 vezes rápido para abrir o Painel Privado"
         >
           RELÓGIO KONGO
         </h1>
 
-        {/* Relógio N'TU com Alerta Visual (Pulso Sagrado) e Som Harmónico 432 Hz Automático */}
+        {/* Bloco visual decorativo com inclinação 3D isolada (pointer-events: none) */}
         <div
-          className="hora-destaque"
-          id="txtHoraNtu"
-        >
-          {ntuData.horaNtu}
-        </div>
-        <div className="sub-hora" id="txtNomeNtu">{ntuData.nomeNtu}</div>
-        <div className="tempo-detalhe" id="txtContadorMinSec">
-          {String(nowDate.getMinutes()).padStart(2, '0')} minutos • {String(nowDate.getSeconds()).padStart(2, '0')} segundos
-        </div>
-
-        <hr className="linha-divisorias" />
-
-        {/* Secção Astronómica com Hierarquia Cósmica Estrita: Ano -> Lua -> Jornada -> Dia da Semana */}
-        <div className="info-astro">NVULA {ntuData.nvula}</div>
-        <div className="jornada-texto" id="txtLuaKongo">{ntuData.luaKongo}</div>
-        <div
-          className="jornada-numero"
-          id="txtJornadaKongo"
+          className="gyro-interactive"
           style={{
-            fontSize: '15px',
-            color: 'var(--date-color)',
-            fontWeight: 600,
-            letterSpacing: '1.5px',
-            margin: '4px 0 6px',
-            textTransform: 'uppercase'
+            transform: `perspective(800px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`,
+            width: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            pointerEvents: 'none',
+            position: 'relative',
+            zIndex: 5
           }}
         >
-          {ntuData.jornadaOrdinal} JORNADA
+          {/* Bloco 1 (Topo): Secção Astronómica / Lunar Kongo (NVULA -> Lua -> Jornada -> Dia da Semana) */}
+          <div className="info-astro">NVULA {ntuData.nvula}</div>
+          <div className="jornada-texto" id="txtLuaKongo">{ntuData.luaKongo}</div>
+          <div className="jornada-numero" id="txtJornadaKongo">
+            {ntuData.jornadaOrdinal} JORNADA
+          </div>
+          <div className="dia-semana" id="txtDiaSemana">{ntuData.diaSemanaLower}</div>
+
+          <hr className="linha-divisorias" />
+
+          {/* Bloco 2: Relógio N'TU com Alerta Visual (Pulso Sagrado) e Som Harmónico 432 Hz Automático */}
+          <div className="hora-destaque" id="txtHoraNtu">
+            {ntuData.horaNtu}
+          </div>
+          <div className="sub-hora" id="txtNomeNtu">{ntuData.nomeNtu}</div>
+          <div className="tempo-detalhe" id="txtContadorMinSec">
+            {String(nowDate.getMinutes()).padStart(2, '0')} minutos • {String(nowDate.getSeconds()).padStart(2, '0')} segundos
+          </div>
+
+          <hr className="linha-divisorias" />
+
+          {/* Bloco 3: Identificação e Exibição do Calendário Gregoriano */}
+          <div className="gregorian-label">Calendário Gregoriano</div>
+          <div id="txtRelogioGregoriano">
+            {String(nowDate.getHours()).padStart(2, '0')}:{String(nowDate.getMinutes()).padStart(2, '0')}:{String(nowDate.getSeconds()).padStart(2, '0')}<br />
+            {String(nowDate.getDate()).padStart(2, '0')}/{String(nowDate.getMonth() + 1).padStart(2, '0')}/{nowDate.getFullYear()}
+          </div>
         </div>
-        <div className="dia-semana" id="txtDiaSemana">{ntuData.diaSemanaLower}</div>
 
-        <hr className="linha-divisorias" />
-
-        <div style={{ fontSize: '12px', color: '#888', whiteSpace: 'pre-line', marginBottom: '20px' }} id="txtRelogioGregoriano">
-          {String(nowDate.getHours()).padStart(2, '0')}:{String(nowDate.getMinutes()).padStart(2, '0')}:{String(nowDate.getSeconds()).padStart(2, '0')}<br />
-          {String(nowDate.getDate()).padStart(2, '0')}/{String(nowDate.getMonth() + 1).padStart(2, '0')}/{nowDate.getFullYear()}
+        <div className="buttons-grid" style={{ position: 'relative', zIndex: 20 }}>
+          <button type="button" onClick={toggleTheme}>Mudar Tema</button>
+          <button type="button" onClick={() => setIsStandbyActive(true)}>Modo StandBy ⚡</button>
+          <button type="button" onClick={() => setShowCalendarModal(true)}>Calendário 📅</button>
+          <button type="button" onClick={() => setShowWidgetModal(true)}>Widgets 📱</button>
+          <button type="button" onClick={() => setShowSacredGeometryModal(true)}>Saber ✦</button>
+          <button type="button" onClick={closeApp}>Fechar App</button>
         </div>
 
-        <div className="buttons-grid">
-          <button onClick={toggleTheme}>Mudar Tema</button>
-          <button onClick={() => setIsStandbyActive(true)}>Modo StandBy ⚡</button>
-          <button onClick={() => setShowCalendarModal(true)}>Calendário 📅</button>
-          <button onClick={() => setShowWidgetModal(true)}>Widgets 📱</button>
-          <button onClick={() => setShowSacredGeometryModal(true)}>Saber ✦</button>
-          <button onClick={closeApp}>Fechar App</button>
-        </div>
-
-        {/* Indicador Cósmico (Fase Diurna / Noturna) */}
+        {/* Indicador Visual do Tema & Fase Cósmica */}
         <div
           style={{
             marginTop: '10px',
             fontSize: '11px',
-            color: 'var(--text-mins)',
+            color: 'var(--text-gold)',
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
             justifyContent: 'center',
-            flexWrap: 'wrap'
+            flexWrap: 'wrap',
+            cursor: modoTemaOverride !== null ? 'pointer' : 'default',
+            position: 'relative',
+            zIndex: 20,
+            touchAction: 'manipulation',
+            WebkitTapHighlightColor: 'transparent',
+            transition: 'color 1.5s ease'
           }}
+          onClick={modoTemaOverride !== null ? resetThemeToAuto : undefined}
+          title={modoTemaOverride !== null ? 'Clique para regressar ao modo automático por hora N\'TU' : undefined}
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-            <span>{ntuData.hourNumber >= 1 && ntuData.hourNumber <= 6 ? '☀️' : '🌙'}</span>
-            <span style={{ color: 'var(--gold-secondary)', fontWeight: 600 }}>
-              {ntuData.hourNumber >= 1 && ntuData.hourNumber <= 6 ? 'Fase Diurna • Dourado Vibrante' : 'Fase Noturna • Ouro Místico'}
+            <span>
+              {modoTemaOverride === 'claro'
+                ? '☀️'
+                : modoTemaOverride === 'escuro'
+                ? '🌙'
+                : ntuData.hourNumber >= 1 && ntuData.hourNumber <= 6
+                ? '☀️'
+                : '🌙'}
+            </span>
+            <span style={{ color: 'var(--text-gold)', fontWeight: 600 }}>
+              {modoTemaOverride === 'claro'
+                ? 'Modo Claro • Pergaminho Imperial (Toque p/ Automático)'
+                : modoTemaOverride === 'escuro'
+                ? 'Modo Escuro • Basalto Imperial (Toque p/ Automático)'
+                : ntuData.hourNumber >= 1 && ntuData.hourNumber <= 6
+                ? 'Fase Diurna • Dourado Vibrante'
+                : 'Fase Noturna • Ouro Místico'}
             </span>
           </span>
         </div>
@@ -516,17 +685,22 @@ export default function App() {
           style={{
             marginTop: '8px',
             fontSize: '11px',
-            color: 'var(--text-mins)',
+            color: 'var(--text-gold)',
             display: 'flex',
             alignItems: 'center',
             gap: '6px',
-            cursor: 'pointer'
+            cursor: 'pointer',
+            position: 'relative',
+            zIndex: 20,
+            touchAction: 'manipulation',
+            WebkitTapHighlightColor: 'transparent',
+            transition: 'color 1.5s ease'
           }}
           onClick={() => setAutoLandscapeStandby(p => !p)}
           title="Clique para ativar/desativar ativação automática ao rodar o telemóvel"
         >
           <span>🔄 Sensor de Rotação:</span>
-          <span style={{ color: autoLandscapeStandby ? 'var(--gold-secondary)' : '#666', fontWeight: 'bold' }}>
+          <span style={{ color: 'var(--text-gold)', fontWeight: 'bold' }}>
             {autoLandscapeStandby ? 'StandBy em Paisagem Ativo' : 'Manual'}
           </span>
         </div>
@@ -645,8 +819,8 @@ export default function App() {
                 }}
               >
                 {/* Mostrador Redondo Dikenga com Ponteiros Animados calculados com base no Tempo N'TU */}
-                <div style={{ position: 'relative', width: '180px', height: '180px' }}>
-                  <svg viewBox="0 0 200 200" width="180" height="180" style={{ filter: 'drop-shadow(0 0 12px rgba(212, 175, 55, 0.35))' }}>
+                <div style={{ position: 'relative', width: '180px', height: '180px', pointerEvents: 'none' }}>
+                  <svg viewBox="0 0 200 200" width="180" height="180" style={{ filter: 'drop-shadow(0 0 12px rgba(212, 175, 55, 0.35))', pointerEvents: 'none' }}>
                     <circle cx="100" cy="100" r="94" fill="#060606" stroke="var(--gold-secondary)" strokeWidth="2.5" />
                     <circle cx="100" cy="100" r="88" fill="none" stroke="var(--line-color)" strokeWidth="1" strokeDasharray="3 3" />
 
@@ -847,7 +1021,7 @@ export default function App() {
               <button
                 onClick={handleAddWidget}
                 style={{
-                  backgroundColor: 'var(--gold-secondary)',
+                  backgroundColor: '#D4AF37',
                   color: '#050505',
                   width: '100%',
                   padding: '12px',
@@ -928,12 +1102,12 @@ export default function App() {
             </p>
 
             {/* Representação Gráfica Sacra do Cosmograma Saber */}
-            <div style={{ margin: '0 auto 14px', maxWidth: '240px' }}>
-              <svg viewBox="0 0 240 240" width="100%" height="auto" style={{ filter: 'drop-shadow(0 0 16px rgba(212, 175, 55, 0.4))' }}>
+            <div style={{ margin: '0 auto 14px', maxWidth: '240px', pointerEvents: 'none' }}>
+              <svg viewBox="0 0 240 240" width="100%" height="auto" style={{ filter: 'drop-shadow(0 0 16px rgba(212, 175, 55, 0.3))', pointerEvents: 'none' }}>
                 {/* Círculo Cósmico Sagrado (Ndingi / Kalunga) */}
-                <circle cx="120" cy="120" r="110" fill="#050505" stroke="var(--gold-secondary)" strokeWidth="2.5" />
+                <circle cx="120" cy="120" r="110" fill="var(--bg-color)" stroke="var(--gold-secondary)" strokeWidth="2.5" />
                 <circle cx="120" cy="120" r="102" fill="none" stroke="var(--line-color)" strokeWidth="1" strokeDasharray="4 3" />
-                <circle cx="120" cy="120" r="72" fill="none" stroke="rgba(212, 175, 55, 0.2)" strokeWidth="1" />
+                <circle cx="120" cy="120" r="72" fill="none" stroke="rgba(212, 175, 55, 0.25)" strokeWidth="1" />
 
                 {/* Eixo Kalunga (Horizontal) - Limiar entre Ku Nseke (físico) e Ku Mpemba (ancestral) */}
                 <line x1="10" y1="120" x2="230" y2="120" stroke="var(--gold-secondary)" strokeWidth="2" strokeDasharray="6 3" />
@@ -942,19 +1116,19 @@ export default function App() {
 
                 {/* Marcadores dos 4 Quadrantes Sagrados do Saber */}
                 {/* 1. TUKULA (Zénite / 12h do ciclo N'TU / Meio-dia) */}
-                <circle cx="120" cy="22" r="8" fill="#F0C63E" stroke="#050505" strokeWidth="2" />
+                <circle cx="120" cy="22" r="8" fill="#F0C63E" stroke="var(--bg-color)" strokeWidth="2" />
                 <text x="120" y="42" fill="var(--gold-primary)" fontSize="10" fontWeight="bold" textAnchor="middle">TUKULA (12H / 6ª DIA)</text>
 
                 {/* 2. LUVEMBA (Ocaso / 18h / 0ª Hora da Noite) */}
-                <circle cx="218" cy="120" r="8" fill="#FFFAC4" stroke="#050505" strokeWidth="2" />
+                <circle cx="218" cy="120" r="8" fill="#D4AF37" stroke="var(--bg-color)" strokeWidth="2" />
                 <text x="175" y="136" fill="var(--gold-primary)" fontSize="9" fontWeight="bold" textAnchor="middle">LUVEMBA (0H N)</text>
 
                 {/* 3. MUSONI (Nadir / 00h / 6ª Hora da Noite) */}
-                <circle cx="120" cy="218" r="8" fill="#D4AF37" stroke="#050505" strokeWidth="2" />
+                <circle cx="120" cy="218" r="8" fill="#8A6508" stroke="var(--bg-color)" strokeWidth="2" />
                 <text x="120" y="206" fill="var(--gold-primary)" fontSize="10" fontWeight="bold" textAnchor="middle">MUSONI (6ª NOITE)</text>
 
                 {/* 4. KALA (Alvorada / 06h / 0ª Hora do Dia) */}
-                <circle cx="22" cy="120" r="8" fill="#DFBE91" stroke="#050505" strokeWidth="2" />
+                <circle cx="22" cy="120" r="8" fill="#C5A059" stroke="var(--bg-color)" strokeWidth="2" />
                 <text x="65" y="136" fill="var(--gold-primary)" fontSize="9" fontWeight="bold" textAnchor="middle">KALA (0H D)</text>
 
                 {/* Espiral Sagrada de Concepção e Renascimento */}
@@ -968,7 +1142,7 @@ export default function App() {
                 />
 
                 {/* Centro Sagrado (V-Cross / Ponto N'TU) */}
-                <circle cx="120" cy="120" r="5" fill="var(--gold-primary)" stroke="#050505" strokeWidth="1.5" />
+                <circle cx="120" cy="120" r="5" fill="var(--gold-primary)" stroke="var(--bg-color)" strokeWidth="1.5" />
               </svg>
             </div>
 
@@ -1024,11 +1198,11 @@ export default function App() {
             aria-modal="true"
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginBottom: '8px' }}>
-              <span style={{ fontSize: '18px', color: '#FFD700' }}>✦</span>
-              <h3 style={{ margin: 0, fontSize: '16px', color: '#FFD700', letterSpacing: '1.5px', textTransform: 'uppercase', fontWeight: 800 }}>
+              <span style={{ fontSize: '18px', color: 'var(--text-gold)' }}>✦</span>
+              <h3 style={{ margin: 0, fontSize: '16px', color: 'var(--text-gold)', letterSpacing: '1.5px', textTransform: 'uppercase', fontWeight: 800 }}>
                 Relógio Kongo
               </h3>
-              <span style={{ fontSize: '18px', color: '#FFD700' }}>✦</span>
+              <span style={{ fontSize: '18px', color: 'var(--text-gold)' }}>✦</span>
             </div>
 
             <div className="popup-conteudo-texto" id="popupAlertaTexto">
@@ -1059,9 +1233,8 @@ export default function App() {
             className="widget-modal-content"
             style={{
               maxWidth: '460px',
-              backgroundColor: '#121212',
-              border: '2px solid #D4AF37',
-              boxShadow: '0 0 25px rgba(212, 175, 55, 0.45)',
+              border: '2px solid var(--gold-primary)',
+              boxShadow: '0 0 25px rgba(212, 175, 55, 0.35)',
               textAlign: 'left'
             }}
           >
@@ -1125,7 +1298,7 @@ export default function App() {
               </strong>
             </div>
 
-            <div style={{ background: '#080808', border: '1px solid var(--line-color)', borderRadius: '10px', padding: '12px', marginBottom: '16px', fontSize: '11px', color: 'var(--text-mins)', lineHeight: 1.5 }}>
+            <div style={{ background: 'rgba(212, 175, 55, 0.06)', border: '1px solid var(--line-color)', borderRadius: '10px', padding: '12px', marginBottom: '16px', fontSize: '11px', color: 'var(--text-mins)', lineHeight: 1.5 }}>
               <div style={{ color: 'var(--gold-secondary)', fontWeight: 'bold', marginBottom: '4px' }}>
                 📡 Estado da Conexão Firebase:
               </div>
@@ -1139,7 +1312,7 @@ export default function App() {
                 className="botao-fechar"
                 onClick={() => setShowAdminPanel(false)}
                 style={{
-                  backgroundColor: 'var(--gold-secondary)',
+                  backgroundColor: '#D4AF37',
                   color: '#050505',
                   width: '100%',
                   padding: '12px',
